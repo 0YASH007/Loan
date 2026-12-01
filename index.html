@@ -108,6 +108,19 @@
   .st{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px}
   .st.done{background:rgba(95,224,192,.15);color:var(--mint)} .st.due{background:rgba(255,154,166,.15);color:var(--rose)} .st.part{background:rgba(255,210,122,.15);color:var(--gold)}
   .payin{width:110px;padding:6px 8px;font-size:12.5px;text-align:right}
+
+  .hsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .hsum>div{padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+  .hsum .k{font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase} .hsum .v{font-size:17px;font-weight:800;margin-top:4px} .hsum .s{font-size:11px;color:var(--muted);margin-top:2px}
+  .hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
+  @media(min-width:900px){.hgrid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+  .hsub{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mint);margin-bottom:8px}
+  #costTbl td:first-child,#dueTbl td:first-child,#ledTbl td:nth-child(2){white-space:normal}
+  @media(max-width:520px){#ledTbl th:first-child,#ledTbl td:first-child{font-size:11.5px}#ledTbl td,#ledTbl th{padding:8px 5px}}
+  .tbl tr.grp td{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03)}
+  .tbl tr.tot td{font-weight:800;color:#fff;background:rgba(95,224,192,.07)}
+  .src{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px} .src.own{background:rgba(255,210,122,.15);color:var(--gold)} .src.loan{background:rgba(143,208,255,.15);color:var(--blue)}
+  .tbl tr.pend td{opacity:.75} .tbl tr.pend td:first-child::after{content:" · pending";color:var(--rose);font-size:10.5px;font-weight:700}
 </style>
 </head>
 <body>
@@ -164,6 +177,25 @@
         <h2>Who paid what</h2>
         <div class="split" id="split"></div>
         <div style="font-size:12px;color:var(--muted);margin-top:10px" id="splitNote"></div>
+      </div>
+
+      <div class="card span2 house">
+        <h2>🏠 House cost & payments <button class="btn" id="hToggle">+ Add payment</button></h2>
+        <div class="hsum" id="hSum"></div>
+        <div class="form bform" id="hForm" hidden>
+          <label>Date<input type="date" id="hDate"></label>
+          <label>Description<input id="hDesc" maxlength="60" placeholder="e.g. 53% demand"></label>
+          <label>Amount (₹)<input id="hAmt" inputmode="decimal"></label>
+          <label>Paid from<select id="hSrc"><option value="own">Own funds</option><option value="loan">Home loan</option></select></label>
+          <label class="full"><span style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="hPend" style="width:auto"> Not paid yet (pending)</span></label>
+          <div class="row-actions full" style="grid-column:1/-1"><button class="btn solid" id="hAdd">Add</button></div>
+        </div>
+        <div class="hgrid">
+          <div><div class="hsub">Cost sheet</div><div class="tw"><table class="tbl" id="costTbl"></table></div></div>
+          <div><div class="hsub">Payments to builder & govt</div><div class="tw"><table class="tbl" id="ledTbl"></table></div></div>
+        </div>
+        <div class="hsub" style="margin-top:14px">Payment due (as per your sheet)</div>
+        <div class="tw"><table class="tbl" id="dueTbl"></table></div>
       </div>
 
       <div class="card span2 builder">
@@ -256,7 +288,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const IST = "Asia/Kolkata", LS = "homeloan_v1";
-  const inr = (n, d = 0) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const inr = (n, d = 0) => (Number(n) < 0 ? "−₹" : "₹") + Math.abs(Number(n || 0)).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
   const num = v => { const n = parseFloat(String(v ?? "").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : 0; };
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
   const D = s => new Date(s + "T00:00:00");
@@ -270,7 +302,7 @@
 
   // ---------- state ----------
   let L = null;   // { loan:{...}, disb:[], pays:[] }
-  const BLANK = () => ({ loan: { bank: "", prop: "", sanctioned: 0, rate: 8.5, emi: 0, tenure: 240, emiStart: "", dueDay: 10, payers: [{ name: "Me", pct: 100 }] }, disb: [], pays: [], builder: { value: 0, demands: [] } });
+  const BLANK = () => ({ loan: { bank: "", prop: "", sanctioned: 0, rate: 8.5, emi: 0, tenure: 240, emiStart: "", dueDay: 10, payers: [{ name: "Me", pct: 100 }] }, disb: [], pays: [], builder: { value: 0, demands: [] }, house: { costs: [], ledger: [], due: [] } });
   function lsLoad(){ try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch(e){ return null; } }
   function lsSave(){ try { localStorage.setItem(LS, JSON.stringify(L)); } catch(e){} }
 
@@ -310,7 +342,9 @@
 
   // ---------- render ----------
   function render(){
-    if (!L) { $("app").hidden = true; $("setup").hidden = false; return; }
+    if (!L || pending) { $("app").hidden = true; $("setup").hidden = false;
+      if (pending && L) { $("blankBtn").textContent = pending.merge ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
+      return; }
     $("setup").hidden = true; $("app").hidden = false;
     const ln = L.loan, { bal, paid: prinPaid } = principalPaid(), dis = disbursed();
     const start = ln.emiStart ? D(ln.emiStart) : null, inEmi = start && D(today()) >= start;
@@ -348,7 +382,7 @@
       $("pL").textContent = `${done} of ${ln.tenure} EMIs paid`; $("pR").textContent = `${Math.max(0, plan.months)} to go at current pace`; }
     else { $("pBar").style.width = "0"; $("pL").textContent = "Add your first EMI date in Loan details"; $("pR").textContent = ""; }
 
-    renderBuilder(); renderPayers(); renderPays(); renderDisb(); renderLoanForm(); renderSim(base, emi, fromDate, inEmi ? bal : base, plan); renderSchedule(plan);
+    renderHouse(); renderBuilder(); renderPayers(); renderPays(); renderDisb(); renderLoanForm(); renderSim(base, emi, fromDate, inEmi ? bal : base, plan); renderSchedule(plan);
   }
 
   function payers(){ return (L.loan.payers || []).filter(p => p.name); }
@@ -460,6 +494,45 @@
   ["bVal", "bLoan"].forEach(id => $(id).addEventListener("change", () => { L.builder[id === "bVal" ? "value" : "loan"] = num($(id).value); commit(); }));
   document.addEventListener("change", e => { const i = e.target.closest(".payin"); if (!i) return; const [id, f] = i.dataset.b.split(":"); const d = L.builder.demands.find(x => x.id === id); if (d) { d[f] = num(i.value); commit("Updated."); } });
 
+
+  // ---------- house cost sheet & payment ledger ----------
+  function renderHouse(){
+    const h = L.house || (L.house = { costs: [], ledger: [], due: [] });
+    const sumG = g => h.costs.filter(c => c.group === g).reduce((a, c) => a + num(c.amount), 0);
+    const A = sumG("A"), B = sumG("B"), O = sumG("Other");
+    const rowsFor = (g, label) => { const r = h.costs.filter(c => c.group === g); if (!r.length) return "";
+      return `<tr class="grp"><td colspan="2">${label}</td></tr>` + r.map(c => `<tr><td>${esc(c.label)}</td><td class="num">${inr(c.amount)}</td></tr>`).join("") +
+        `<tr class="tot"><td>Total ${g === "Other" ? "other" : g}</td><td class="num">${inr(sumG(g))}</td></tr>`; };
+    $("costTbl").innerHTML = h.costs.length ? `<tbody>${h.rate && h.sqft ? `<tr><td>${h.sqft} sq ft × ${inr(h.rate)}</td><td class="num">${inr(h.sqft * h.rate)}</td></tr>` : ""}` +
+      rowsFor("A", "A · Flat, taxes & registration") + rowsFor("B", "B · Miscellaneous") + (A && B ? `<tr class="tot"><td>Total A + B</td><td class="num">${inr(A + B)}</td></tr>` : "") + rowsFor("Other", "Other") + "</tbody>"
+      : `<tr><td class="empty">No cost sheet yet.</td></tr>`;
+    const led = [...h.ledger].sort((a, b) => (a.pending - b.pending) || ((a.date || "9") < (b.date || "9") ? -1 : 1));
+    const paid = led.filter(x => !x.pending), pend = led.filter(x => x.pending);
+    const own = paid.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), loan = paid.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
+    const pOwn = pend.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), pLoan = pend.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
+    $("ledTbl").innerHTML = led.length ? `<thead><tr><th>Date</th><th>Description</th><th>From</th><th>Amount</th><th></th></tr></thead><tbody>` +
+      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}</td><td><span class="src ${x.src}">${x.src === "loan" ? "Loan" : "Own"}</span></td><td class="num">${inr(x.amount)}</td>
+        <td>${x.pending ? `<button class="x" data-hpaid="${x.id}" title="Mark paid">✓</button>` : ""}<button class="x" data-del="led:${x.id}">✕</button></td></tr>`).join("") +
+      `</tbody><tfoot><tr class="tot"><td colspan="3">Paid · own ${inr(own)} + loan ${inr(loan)}</td><td class="num">${inr(own + loan)}</td><td></td></tr>` +
+      (pend.length ? `<tr><td colspan="3" style="color:var(--rose)">Pending · own ${inr(pOwn)} + loan ${inr(pLoan)}</td><td class="num">${inr(pOwn + pLoan)}</td><td></td></tr>` : "") + "</tfoot>"
+      : `<tr><td class="empty">No payments yet.</td></tr>`;
+    $("dueTbl").innerHTML = (h.due || []).length ? "<tbody>" + h.due.map(d => `<tr class="${d.total ? "tot" : ""}"><td>${esc(d.label)}</td><td class="num">${inr(d.amount)}</td></tr>`).join("") + "</tbody>" : `<tr><td class="empty">—</td></tr>`;
+    const totalCost = A + B + O;
+    $("hSum").innerHTML = `
+      <div><div class="k">Total house cost</div><div class="v num">${inr(totalCost)}</div><div class="s">A ${inr(A)} + B ${inr(B)}${O ? " + other " + inr(O) : ""}</div></div>
+      <div><div class="k">Paid so far</div><div class="v num" style="color:var(--mint)">${inr(own + loan)}</div><div class="s">${totalCost ? ((own + loan) / totalCost * 100).toFixed(1) + "% of total" : ""}</div><div class="bar" style="margin-top:7px;height:6px"><i style="width:${totalCost ? Math.min(100, (own + loan) / totalCost * 100) : 0}%"></i></div></div>
+      <div><div class="k">From own funds</div><div class="v num" style="color:var(--gold)">${inr(own)}</div><div class="s">${own + loan ? (own / (own + loan) * 100).toFixed(1) : 0}% of paid</div></div>
+      <div><div class="k">From home loan</div><div class="v num" style="color:var(--blue)">${inr(loan)}</div><div class="s">${own + loan ? (loan / (own + loan) * 100).toFixed(1) : 0}% of paid</div></div>
+      ${pend.length ? `<div><div class="k">Pending</div><div class="v num" style="color:var(--rose)">${inr(pOwn + pLoan)}</div><div class="s">own ${inr(pOwn)} · loan ${inr(pLoan)}</div></div>` : ""}`;
+  }
+  $("hToggle").onclick = () => { $("hForm").hidden = !$("hForm").hidden; if (!$("hDate").value) $("hDate").value = today(); };
+  $("hAdd").onclick = () => { const a = num($("hAmt").value); if (!a || !$("hDesc").value.trim()) { toast("Enter a description and an amount."); return; }
+    L.house = L.house || { costs: [], ledger: [], due: [] };
+    L.house.ledger.push({ id: uid(), date: $("hPend").checked ? "" : $("hDate").value, desc: $("hDesc").value.trim(), amount: a, src: $("hSrc").value, pending: $("hPend").checked });
+    ["hDesc", "hAmt"].forEach(id => $(id).value = ""); $("hPend").checked = false; $("hForm").hidden = true; commit("Added."); };
+  document.addEventListener("click", e => { const b = e.target.closest("[data-hpaid]"); if (!b) return; const x = L.house.ledger.find(y => y.id === b.dataset.hpaid);
+    if (x) { x.pending = false; x.date = x.date || today(); commit(`Marked <b>${esc(x.desc)}</b> as paid.`); } });
+
   // ---------- actions ----------
   function commit(msg){ lsSave(); CLOUD.save(); render(); if (msg) toast(msg); }
   $("pDate").value = today();
@@ -473,7 +546,7 @@
   };
   document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return;
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "✕"; }, 3000); return; }
-    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") L.builder.demands = L.builder.demands.filter(d => d.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
+    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") L.builder.demands = L.builder.demands.filter(d => d.id !== id); else if (k === "led") L.house.ledger = L.house.ledger.filter(d => d.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
   document.addEventListener("change", e => { const s = e.target.closest(".bysel"); if (!s) return; const p = L.pays.find(x => x.id === s.dataset.id); if (p) { p.by = s.value; commit("Updated who paid."); } });
   $("dToggle").onclick = () => { $("dForm").hidden = !$("dForm").hidden; if (!$("dDate").value) $("dDate").value = today(); };
   $("dAdd").onclick = () => { const a = num($("dAmt").value), d = $("dDate").value; if (!a || !d) { toast("Enter a date and an amount."); return; }
@@ -491,7 +564,10 @@
   $("resetBtn").onclick = () => { const b = $("resetBtn"); if (b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to delete this loan everywhere"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "Reset this loan"; }, 5000); return; }
     L = null; try { localStorage.removeItem(LS); } catch(e){} CLOUD.remove(); render(); };
   $("blankBtn").onclick = () => { L = BLANK(); editing = true; commit("Fill in your loan details to get started."); };
-  $("importBtn").onclick = () => { if (!pending) return; L = Object.assign(BLANK(), pending); (L.disb || []).forEach(d => d.id = d.id || uid()); (L.pays || []).forEach(p => p.id = p.id || uid());
+  $("importBtn").onclick = () => { if (!pending) return;
+    if (pending.merge) { const add = Object.assign({}, pending); delete add.merge; L = Object.assign(L || BLANK(), add);
+      (L.house && L.house.ledger || []).forEach(x => x.id = x.id || uid()); pending = null; commit(CLOUD.user ? "Added to your loan and saved to your account." : "Added on this device. Sign in to sync it."); return; }
+    L = Object.assign(BLANK(), pending); (L.disb || []).forEach(d => d.id = d.id || uid()); (L.pays || []).forEach(p => p.id = p.id || uid());
     pending = null; commit(CLOUD.user ? "Loan loaded and saved to your account." : "Loan loaded on this device. Sign in to sync it."); };
 
   // ---------- cloud (Firebase: Google sign-in, users/{uid}/loans/main) ----------
@@ -527,9 +603,11 @@
 
   // ---------- boot ----------
   L = lsLoad();
-  if (pending) { $("importBtn").hidden = false; $("setupHint").innerHTML = L ? "You opened a setup link, but a loan already exists here. Loading it will <b>replace</b> the current one." : "Tap below to load the loan from your private setup link."; if (L) { $("setup").hidden = false; } }
+  if (pending) { $("importBtn").hidden = false;
+    if (pending.merge) { $("importBtn").textContent = "Add house cost sheet"; $("setupHint").innerHTML = "This private link <b>adds</b> your house cost sheet and payments to your loan. Nothing else changes."; }
+    else $("setupHint").innerHTML = L ? "You opened a setup link, but a loan already exists here. Loading it will <b>replace</b> the current one." : "Tap below to load the loan from your private setup link.";
+    if (L) { $("setup").hidden = false; } }
   render();
-  if (pending && L) { $("app").hidden = true; $("setup").hidden = false; $("blankBtn").textContent = "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
 })();
 </script>
 </body>
