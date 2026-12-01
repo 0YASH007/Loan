@@ -111,6 +111,7 @@
 
   .hsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
   .hsum>div{padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+  .oparts{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:2px 10px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)} .oparts b{color:var(--ink,#e6f1f5);font-weight:600;text-align:right}
   .hsum .k{font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase} .hsum .v{font-size:17px;font-weight:800;margin-top:4px} .hsum .s{font-size:11px;color:var(--muted);margin-top:2px}
   .hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
   @media(min-width:900px){.hgrid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
@@ -521,11 +522,14 @@
     const totalCost = A + B;
     const notFlat = /GST|TDS|Registration|Stamp|Scanning|\bCC\b|Maintenance|Legal|Society|Club|Development|Share|Meter/i;
     const bld = paid.filter(x => x.src !== "loan" && !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
+    const ownP = re => paid.filter(x => x.src === "own" && re.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
+    const parts = [["Builder", bld], ["GST", ownP(/GST/i)], ["Registration", ownP(/Registration|Stamp/i)], ["CC", ownP(/\bCC\b/i)], ["TDS", ownP(/TDS/i)], ["Scanning", ownP(/Scanning/i)]].filter(p => p[1]);
+    const ownParts = parts.length ? `<div class="oparts">${parts.map(p => `<span>${p[0]}</span><b class="num">${inr(p[1])}</b>`).join("")}</div>` : "";
     const flatC = h.costs.filter(c => /^(Agreement value|Car parking)/i.test(c.label || "")).reduce((a, c) => a + num(c.amount), 0); // CC/other kept aside, never in totals
     $("hSum").innerHTML = `
       <div><div class="k">Total house cost</div><div class="v num">${inr(totalCost)}</div><div class="s">A ${inr(A)} + B ${inr(B)}${O ? " · CC " + inr(O) + " kept aside" : ""}</div></div>
       <div><div class="k">Paid so far</div><div class="v num" style="color:var(--mint)">${inr(own + loan)}</div><div class="s">${totalCost ? ((own + loan) / totalCost * 100).toFixed(1) + "% of total" : ""}</div><div class="bar" style="margin-top:7px;height:6px"><i style="width:${totalCost ? Math.min(100, (own + loan) / totalCost * 100) : 0}%"></i></div></div>
-      <div><div class="k">From own funds</div><div class="v num" style="color:var(--gold)">${inr(own)}</div><div class="s">${own + loan ? (own / (own + loan) * 100).toFixed(1) : 0}% of paid</div></div>
+      <div><div class="k">From own funds</div><div class="v num" style="color:var(--gold)">${inr(own)}</div><div class="s">${own + loan ? (own / (own + loan) * 100).toFixed(1) : 0}% of paid</div>${ownParts}</div>
       <div><div class="k">Towards builder</div><div class="v num" style="color:var(--mint)">${inr(bld)}</div><div class="s">${flatC ? (bld / flatC * 100).toFixed(1) + "% of flat cost · own funds, excl. loan" : "Own funds only · no loan, GST, TDS"}</div></div>
       <div><div class="k">From home loan</div><div class="v num" style="color:var(--blue)">${inr(loan)}</div><div class="s">${own + loan ? (loan / (own + loan) * 100).toFixed(1) : 0}% of paid</div></div>
       ${pend.length ? `<div><div class="k">Pending</div><div class="v num" style="color:var(--rose)">${inr(pOwn + pLoan)}</div><div class="s">own ${inr(pOwn)} · loan ${inr(pLoan)}</div></div>` : ""}`;
