@@ -527,6 +527,9 @@
     const ownP = re => paid.filter(x => x.src === "own" && re.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
     const parts = [["GST 5%", ownP(/GST/i)], ["Registration 6%", ownP(/Registration|Stamp/i)], ["CC charges", ownP(/\bCC\b/i)], ["TDS 1%", ownP(/TDS/i)], ["Stamp", ownP(/Stamp|Scanning/i)]].filter(p => p[1]);
     const ownParts = parts.length ? `<div class="oparts">${parts.map(p => `<span>${p[0]}</span><b class="num">${inr(p[1])}</b>`).join("")}</div>` : "";
+    const loanP = re => paid.filter(x => x.src === "loan" && re.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
+    const lGst = loanP(/GST/i), lParts = [["Flat consideration", loan - lGst], ["GST 5%", lGst]].filter(p => p[1]);
+    const loanParts = loan ? `<div class="oparts">${lParts.map(p => `<span>${p[0]}</span><b class="num">${inr(p[1])}</b>`).join("")}</div>` : "";
     const flatC = h.costs.filter(c => /^(Agreement value|Car parking)/i.test(c.label || "")).reduce((a, c) => a + num(c.amount), 0); // CC/other kept aside, never in totals
     // three tiers: flat consideration -> govt charges -> possession charges
     const costOf = re => h.costs.filter(c => re.test(c.label || "")).reduce((a, c) => a + num(c.amount), 0);
@@ -553,7 +556,7 @@
       <div><div class="k">Paid so far</div><div class="v num" style="color:var(--mint)">${inr(own + loan)}</div><div class="s">${totalCost ? ((own + loan) / totalCost * 100).toFixed(1) + "% of total" : ""}</div><div class="bar" style="margin-top:7px;height:6px"><i style="width:${totalCost ? Math.min(100, (own + loan) / totalCost * 100) : 0}%"></i></div></div>
       <div><div class="k">From own funds · charges</div><div class="v num" style="color:var(--gold)">${inr(own - bld)}</div><div class="s">Taxes & charges only · flat is under Towards builder</div>${ownParts}</div>
       <div><div class="k">Towards builder</div><div class="v num" style="color:var(--mint)">${inr(bld)}</div><div class="s">${flatC ? (bld / flatC * 100).toFixed(1) + "% of flat cost · own funds, excl. loan" : "Own funds only · no loan, GST, TDS"}</div></div>
-      <div><div class="k">From home loan</div><div class="v num" style="color:var(--blue)">${inr(loan)}</div><div class="s">${own + loan ? (loan / (own + loan) * 100).toFixed(1) : 0}% of paid</div></div>
+      <div><div class="k">From home loan</div><div class="v num" style="color:var(--blue)">${inr(loan)}</div><div class="s">${own + loan ? (loan / (own + loan) * 100).toFixed(1) : 0}% of paid · paid by bank</div>${loanParts}</div>
       ${pend.length ? `<div><div class="k">Pending</div><div class="v num" style="color:var(--rose)">${inr(pOwn + pLoan)}</div><div class="s">own ${inr(pOwn)} · loan ${inr(pLoan)}</div></div>` : ""}`;
   }
   $("hToggle").onclick = () => { $("hForm").hidden = !$("hForm").hidden; if (!$("hDate").value) $("hDate").value = today(); };
