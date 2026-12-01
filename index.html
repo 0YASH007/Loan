@@ -520,13 +520,13 @@
     $("dueTbl").innerHTML = (h.due || []).length ? "<tbody>" + h.due.map(d => `<tr class="${d.total ? "tot" : ""}"><td>${esc(d.label)}</td><td class="num">${inr(d.amount)}</td></tr>`).join("") + "</tbody>" : `<tr><td class="empty">—</td></tr>`;
     const totalCost = A + B;
     const notFlat = /GST|TDS|Registration|Stamp|Scanning|\bCC\b|Maintenance|Legal|Society|Club|Development|Share|Meter/i;
-    const bld = paid.filter(x => !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
+    const bld = paid.filter(x => x.src !== "loan" && !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
     const flatC = h.costs.filter(c => /^(Agreement value|Car parking)/i.test(c.label || "")).reduce((a, c) => a + num(c.amount), 0); // CC/other kept aside, never in totals
     $("hSum").innerHTML = `
       <div><div class="k">Total house cost</div><div class="v num">${inr(totalCost)}</div><div class="s">A ${inr(A)} + B ${inr(B)}${O ? " · CC " + inr(O) + " kept aside" : ""}</div></div>
       <div><div class="k">Paid so far</div><div class="v num" style="color:var(--mint)">${inr(own + loan)}</div><div class="s">${totalCost ? ((own + loan) / totalCost * 100).toFixed(1) + "% of total" : ""}</div><div class="bar" style="margin-top:7px;height:6px"><i style="width:${totalCost ? Math.min(100, (own + loan) / totalCost * 100) : 0}%"></i></div></div>
       <div><div class="k">From own funds</div><div class="v num" style="color:var(--gold)">${inr(own)}</div><div class="s">${own + loan ? (own / (own + loan) * 100).toFixed(1) : 0}% of paid</div></div>
-      <div><div class="k">Towards builder</div><div class="v num" style="color:var(--mint)">${inr(bld)}</div><div class="s">${flatC ? (bld / flatC * 100).toFixed(1) + "% of flat cost " + inr(flatC) : "Flat cost only · no GST, TDS, registration"}</div></div>
+      <div><div class="k">Towards builder</div><div class="v num" style="color:var(--mint)">${inr(bld)}</div><div class="s">${flatC ? (bld / flatC * 100).toFixed(1) + "% of flat cost · own funds, excl. loan" : "Own funds only · no loan, GST, TDS"}</div></div>
       <div><div class="k">From home loan</div><div class="v num" style="color:var(--blue)">${inr(loan)}</div><div class="s">${own + loan ? (loan / (own + loan) * 100).toFixed(1) : 0}% of paid</div></div>
       ${pend.length ? `<div><div class="k">Pending</div><div class="v num" style="color:var(--rose)">${inr(pOwn + pLoan)}</div><div class="s">own ${inr(pOwn)} · loan ${inr(pLoan)}</div></div>` : ""}`;
   }
