@@ -116,7 +116,7 @@
   .hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
   @media(min-width:900px){.hgrid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
   .hsub{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mint);margin-bottom:8px}
-  #costTbl td:first-child,#dueTbl td:first-child,#ledTbl td:nth-child(2){white-space:normal}
+  #costTbl td:first-child,#dueTbl td:first-child,#stageTbl td:first-child,#ledTbl td:nth-child(2){white-space:normal}
   @media(max-width:520px){#ledTbl th:first-child,#ledTbl td:first-child{font-size:11.5px}#ledTbl td,#ledTbl th{padding:8px 5px}}
   .tbl tr.grp td{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:rgba(255,255,255,.03)}
   .tbl tr.tot td{font-weight:800;color:#fff;background:rgba(95,224,192,.07)}
@@ -183,6 +183,8 @@
       <div class="card span2 house">
         <h2>🏠 House cost & payments <button class="btn" id="hToggle">+ Add payment</button></h2>
         <div class="hsum" id="hSum"></div>
+        <div class="hsub" style="margin-top:14px">Stage-wise: what's paid against each part of the cost</div>
+        <div class="tw"><table class="tbl" id="stageTbl"></table></div>
         <div class="form bform" id="hForm" hidden>
           <label>Date<input type="date" id="hDate"></label>
           <label>Description<input id="hDesc" maxlength="60" placeholder="e.g. 53% demand"></label>
@@ -526,6 +528,26 @@
     const parts = [["GST 5%", ownP(/GST/i)], ["Registration 6%", ownP(/Registration|Stamp/i)], ["CC charges", ownP(/\bCC\b/i)], ["TDS 1%", ownP(/TDS/i)], ["Scanning charges", ownP(/Scanning/i)]].filter(p => p[1]);
     const ownParts = parts.length ? `<div class="oparts">${parts.map(p => `<span>${p[0]}</span><b class="num">${inr(p[1])}</b>`).join("")}</div>` : "";
     const flatC = h.costs.filter(c => /^(Agreement value|Car parking)/i.test(c.label || "")).reduce((a, c) => a + num(c.amount), 0); // CC/other kept aside, never in totals
+    // three tiers: flat consideration -> govt charges -> possession charges
+    const costOf = re => h.costs.filter(c => re.test(c.label || "")).reduce((a, c) => a + num(c.amount), 0);
+    const paidOf = re => paid.filter(x => re.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
+    const flatPaid = paid.filter(x => !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
+    const tds = paidOf(/TDS/i);
+    const tiers = [
+      { name: "Flat consideration", note: "Agreement value + car parking · paid to builder", total: flatC, paid: flatPaid,
+        extra: tds ? `TDS 1% ${inr(tds)} paid to govt on builder's behalf also counts towards this → builder credits ${inr(flatPaid + tds)}` : "" },
+      { name: "GST 5%", note: "Govt charge on flat consideration", total: costOf(/^GST/i), paid: paidOf(/GST/i) },
+      { name: "Stamp duty", note: "Govt charge", total: costOf(/^Stamp/i), paid: paidOf(/Stamp/i) },
+      { name: "Registration 6%", note: "Govt charge", total: costOf(/^Registration/i), paid: paidOf(/Registration/i) },
+      { name: "Possession charges (B)", note: "Club house, development, meters, maintenance, share, legal, society · due on completion", total: B,
+        paid: paidOf(/Club|Development|Meter|Maintenance|Share money|Legal|Society/i) } ];
+    let cum = 0;
+    $("stageTbl").innerHTML = h.costs.length ? `<thead><tr><th>Part</th><th>Cost</th><th>Paid</th><th>Balance</th></tr></thead><tbody>` +
+      tiers.map((t, i) => { cum += t.total; const bal = t.total - t.paid;
+        return `<tr><td><b>${t.name}</b><div style="font-size:11px;color:var(--muted);white-space:normal">${t.note}</div></td><td class="num">${inr(t.total)}</td><td class="num" style="color:var(--mint)">${inr(t.paid)}</td><td class="num" style="color:${bal > 0 ? "var(--rose)" : "var(--mint)"}">${inr(Math.max(0, bal))}</td></tr>` +
+          (t.extra ? `<tr><td colspan="4" class="note">${t.extra}</td></tr>` : "") +
+          (i === 0 || i === 3 || i === 4 ? `<tr class="tot"><td>Running total${i === 0 ? " · flat" : i === 3 ? " · with govt charges (A)" : " · with possession charges (A + B)"}</td><td class="num">${inr(cum)}</td><td class="num">${inr(tiers.slice(0, i + 1).reduce((a, x) => a + x.paid, 0))}</td><td class="num">${inr(Math.max(0, cum - tiers.slice(0, i + 1).reduce((a, x) => a + x.paid, 0)))}</td></tr>` : ""); }).join("") +
+      "</tbody>" : `<tr><td class="empty">No cost sheet yet.</td></tr>`;
     $("hSum").innerHTML = `
       <div><div class="k">Total house cost</div><div class="v num">${inr(totalCost)}</div><div class="s">A ${inr(A)} + B ${inr(B)}${O ? " · CC " + inr(O) + " kept aside" : ""}</div></div>
       <div><div class="k">Paid so far</div><div class="v num" style="color:var(--mint)">${inr(own + loan)}</div><div class="s">${totalCost ? ((own + loan) / totalCost * 100).toFixed(1) + "% of total" : ""}</div><div class="bar" style="margin-top:7px;height:6px"><i style="width:${totalCost ? Math.min(100, (own + loan) / totalCost * 100) : 0}%"></i></div></div>
