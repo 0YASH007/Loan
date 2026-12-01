@@ -507,11 +507,12 @@
       rowsFor("A", "A · Flat, taxes & registration") + rowsFor("B", "B · Miscellaneous") + (A && B ? `<tr class="tot"><td>Total A + B</td><td class="num">${inr(A + B)}</td></tr>` : "") + rowsFor("Other", "CC · kept aside (not in totals)") + "</tbody>"
       : `<tr><td class="empty">No cost sheet yet.</td></tr>`;
     const led = [...h.ledger].sort((a, b) => (a.pending - b.pending) || ((a.date || "9") < (b.date || "9") ? -1 : 1));
-    const paid = led.filter(x => !x.pending), pend = led.filter(x => x.pending);
+    const isCC = x => x.src === "cc" || /^CC\b.*cash/i.test(x.desc || "");
+    const aside = led.filter(isCC), paid = led.filter(x => !x.pending && !isCC(x)), pend = led.filter(x => x.pending && !isCC(x));
     const own = paid.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), loan = paid.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     const pOwn = pend.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), pLoan = pend.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     $("ledTbl").innerHTML = led.length ? `<thead><tr><th>Date</th><th>Description</th><th>From</th><th>Amount</th><th></th></tr></thead><tbody>` +
-      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}</td><td><span class="src ${x.src}">${x.src === "loan" ? "Loan" : "Own"}</span></td><td class="num">${inr(x.amount)}</td>
+      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span></td><td class="num">${inr(x.amount)}</td>
         <td>${x.pending ? `<button class="x" data-hpaid="${x.id}" title="Mark paid">✓</button>` : ""}<button class="x" data-del="led:${x.id}">✕</button></td></tr>`).join("") +
       `</tbody><tfoot><tr class="tot"><td colspan="3">Paid · own ${inr(own)} + loan ${inr(loan)}</td><td class="num">${inr(own + loan)}</td><td></td></tr>` +
       (pend.length ? `<tr><td colspan="3" style="color:var(--rose)">Pending · own ${inr(pOwn)} + loan ${inr(pLoan)}</td><td class="num">${inr(pOwn + pLoan)}</td><td></td></tr>` : "") + "</tfoot>"
