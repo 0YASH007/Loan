@@ -523,7 +523,7 @@
     const notFlat = /GST|TDS|Registration|Stamp|Scanning|\bCC\b|Maintenance|Legal|Society|Club|Development|Share|Meter/i;
     const bld = paid.filter(x => x.src !== "loan" && !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
     const ownP = re => paid.filter(x => x.src === "own" && re.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
-    const parts = [["Builder", bld], ["GST", ownP(/GST/i)], ["Registration", ownP(/Registration|Stamp/i)], ["CC", ownP(/\bCC\b/i)], ["TDS", ownP(/TDS/i)], ["Scanning", ownP(/Scanning/i)]].filter(p => p[1]);
+    const parts = [["Flat consideration", bld], ["GST 5%", ownP(/GST/i)], ["Registration 6%", ownP(/Registration|Stamp/i)], ["CC charges", ownP(/\bCC\b/i)], ["TDS 1%", ownP(/TDS/i)], ["Scanning charges", ownP(/Scanning/i)]].filter(p => p[1]);
     const ownParts = parts.length ? `<div class="oparts">${parts.map(p => `<span>${p[0]}</span><b class="num">${inr(p[1])}</b>`).join("")}</div>` : "";
     const flatC = h.costs.filter(c => /^(Agreement value|Car parking)/i.test(c.label || "")).reduce((a, c) => a + num(c.amount), 0); // CC/other kept aside, never in totals
     $("hSum").innerHTML = `
