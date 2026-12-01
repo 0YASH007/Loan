@@ -525,7 +525,7 @@
     const notFlat = /GST|TDS|Registration|Stamp|Scanning|\bCC\b|Maintenance|Legal|Society|Club|Development|Share|Meter/i;
     const bld = paid.filter(x => x.src !== "loan" && !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
     const ownP = re => paid.filter(x => x.src === "own" && re.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
-    const parts = [["GST 5%", ownP(/GST/i)], ["Registration 6%", ownP(/Registration|Stamp/i)], ["CC charges", ownP(/\bCC\b/i)], ["TDS 1%", ownP(/TDS/i)], ["Scanning charges", ownP(/Scanning/i)]].filter(p => p[1]);
+    const parts = [["GST 5%", ownP(/GST/i)], ["Registration 6%", ownP(/Registration|Stamp/i)], ["CC charges", ownP(/\bCC\b/i)], ["TDS 1%", ownP(/TDS/i)], ["Stamp", ownP(/Stamp|Scanning/i)]].filter(p => p[1]);
     const ownParts = parts.length ? `<div class="oparts">${parts.map(p => `<span>${p[0]}</span><b class="num">${inr(p[1])}</b>`).join("")}</div>` : "";
     const flatC = h.costs.filter(c => /^(Agreement value|Car parking)/i.test(c.label || "")).reduce((a, c) => a + num(c.amount), 0); // CC/other kept aside, never in totals
     // three tiers: flat consideration -> govt charges -> possession charges
@@ -534,10 +534,10 @@
     const flatPaid = paid.filter(x => !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
     const tds = paidOf(/TDS/i);
     const tiers = [
-      { name: "Flat consideration", note: "Agreement value + car parking · paid to builder", total: flatC, paid: flatPaid,
-        extra: tds ? `TDS 1% ${inr(tds)} paid to govt on builder's behalf also counts towards this → builder credits ${inr(flatPaid + tds)}` : "" },
+      { name: "Flat consideration", note: "Agreement value + car parking · paid to builder", total: flatC, paid: flatPaid + tds,
+        extra: tds ? `Includes TDS 1% ${inr(tds)} paid to govt on the builder's behalf` : "" },
       { name: "GST 5%", note: "Govt charge on flat consideration", total: costOf(/^GST/i), paid: paidOf(/GST/i) },
-      { name: "Stamp duty", note: "Govt charge", total: costOf(/^Stamp/i), paid: paidOf(/Stamp/i) },
+      { name: "Stamp duty", note: "Govt charge", total: costOf(/^Stamp/i), paid: paidOf(/Stamp|Scanning/i) },
       { name: "Registration 6%", note: "Govt charge", total: costOf(/^Registration/i), paid: paidOf(/Registration/i) },
       { name: "Possession charges (B)", note: "Club house, development, meters, maintenance, share, legal, society · due on completion", total: B,
         paid: paidOf(/Club|Development|Meter|Maintenance|Share money|Legal|Society/i) } ];
