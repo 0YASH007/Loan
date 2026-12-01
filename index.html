@@ -111,6 +111,8 @@
 
   .hsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
   .hsum>div{padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+  body.ro #gSign,body.ro #gOut,body.ro #shareBtn,body.ro #addPayCard,body.ro .x,body.ro .bysel,body.ro #hToggle,body.ro #hForm,body.ro #bToggle,body.ro #bForm,body.ro #dToggle,body.ro #dForm,body.ro #lEdit,body.ro #lActs,body.ro #resetBtn,body.ro #setup{display:none!important}
+  .robar{margin:10px 0 0;padding:10px 14px;border-radius:14px;background:rgba(95,224,192,.08);border:1px solid rgba(95,224,192,.3);font-size:13px;color:var(--muted)} .robar b{color:var(--mint)}
   .oparts{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:2px 10px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)} .oparts b{color:var(--ink,#e6f1f5);font-weight:600;text-align:right}
   .hsum .k{font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase} .hsum .v{font-size:17px;font-weight:800;margin-top:4px} .hsum .s{font-size:11px;color:var(--muted);margin-top:2px}
   .hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
@@ -131,6 +133,7 @@
     <div class="topr">
       <div class="pill"><i class="dot" id="syncDot"></i><span id="syncTxt">Loading…</span></div>
       <button class="gbtn" id="gSign" hidden><svg viewBox="0 0 48 48" width="16" height="16" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Sign in to sync</span></button>
+      <button class="gbtn ghost" id="shareBtn" hidden title="Share a read-only view">🔗 <span>Share view</span></button>
       <button class="gbtn ghost" id="gOut" hidden title="Sign out">⎋</button>
     </div>
   </div>
@@ -162,7 +165,7 @@
     </section>
 
     <div class="grid">
-      <div class="card">
+      <div class="card" id="addPayCard">
         <h2>Add a payment</h2>
         <div class="form">
           <label>Date<input type="date" id="pDate"></label>
@@ -307,9 +310,13 @@
   let L = null;   // { loan:{...}, disb:[], pays:[] }
   const BLANK = () => ({ loan: { bank: "", prop: "", sanctioned: 0, rate: 8.5, emi: 0, tenure: 240, emiStart: "", dueDay: 10, payers: [{ name: "Me", pct: 100 }] }, disb: [], pays: [], builder: { value: 0, demands: [] }, house: { costs: [], ledger: [], due: [] } });
   function lsLoad(){ try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch(e){ return null; } }
-  function lsSave(){ try { localStorage.setItem(LS, JSON.stringify(L)); } catch(e){} }
+  function lsSave(){ if (VIEW) return; try { localStorage.setItem(LS, JSON.stringify(L)); } catch(e){} }
 
   // one-time private import: data arrives in the link's #fragment (never sent to the server, never in the repo)
+  // read-only shared view: a snapshot carried in the link's #fragment; never saved or synced on the viewer's device
+  let VIEW = null;
+  try { const v = location.hash.match(/^#view=(.+)$/); if (v) VIEW = JSON.parse(decodeURIComponent(escape(atob(v[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch(e){ VIEW = null; }
+  const b64url = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   let pending = null;
   try { const m = location.hash.match(/^#import=(.+)$/); if (m) { pending = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); history.replaceState(null, "", location.pathname); } } catch(e){ pending = null; }
 
@@ -344,7 +351,7 @@
   }
 
   // ---------- render ----------
-  function render(){
+  function render(){ $("shareBtn").hidden = !L || !!VIEW;
     if (!L || pending) { $("app").hidden = true; $("setup").hidden = false;
       if (pending && L) { $("blankBtn").textContent = pending.merge ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
       return; }
@@ -607,6 +614,7 @@
   // ---------- cloud (Firebase: Google sign-in, users/{uid}/loans/main) ----------
   var CLOUD = { user: null, save(){}, remove(){} };
   (function(){
+    if (VIEW) return;
     const fb = window.firebase; if (!fb) { setSync(false, "Offline · saved on this device"); return; }
     fb.initializeApp({ apiKey: "AIzaSyBGHYIOoxTrhrLs4ztttDgYJKQdy0Xf2A0", authDomain: "iphone-18-fund.firebaseapp.com", projectId: "iphone-18-fund",
       storageBucket: "iphone-18-fund.firebasestorage.app", messagingSenderId: "286858746328", appId: "1:286858746328:web:0731d0af8207631530faad" });
@@ -636,7 +644,17 @@
   })();
 
   // ---------- boot ----------
-  L = lsLoad();
+  L = VIEW ? VIEW.data : lsLoad();
+  if (VIEW) { pending = null; document.body.classList.add("ro");
+    const bar = document.createElement("div"); bar.className = "robar";
+    bar.innerHTML = `👁️ <b>Read-only view</b> shared on ${esc(VIEW.at || "")} · a snapshot, it won't update and nothing here can be changed.`;
+    document.querySelector(".top").after(bar); setTimeout(() => setSync(true, "Read-only view"), 0); }
+  $("shareBtn").onclick = async () => { if (!L) return;
+    const at = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    const url = location.origin + location.pathname + "#view=" + b64url({ at, data: L });
+    try { if (navigator.share) { await navigator.share({ title: "Home loan & house payments", url }); return; } } catch(e){ if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); toast("Read-only link copied. Anyone with it can see these figures."); }
+    catch(e){ prompt("Copy this read-only link:", url); } };
   if (pending) { $("importBtn").hidden = false;
     if (pending.merge) { $("importBtn").textContent = "Add house cost sheet"; $("setupHint").innerHTML = "This private link <b>adds</b> your house cost sheet and payments to your loan. Nothing else changes."; }
     else $("setupHint").innerHTML = L ? "You opened a setup link, but a loan already exists here. Loading it will <b>replace</b> the current one." : "Tap below to load the loan from your private setup link.";
