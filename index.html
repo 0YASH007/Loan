@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#06101c">
+<meta name="theme-color" content="#f6f7f4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Home Loan EMI Tracker</title>
 <meta name="description" content="Private home-loan EMI tracker: disbursements, pre-EMI interest, EMIs, prepayments and family split.">
@@ -131,6 +131,46 @@
   .tbl tr.tot td{font-weight:800;color:#fff;background:rgba(95,224,192,.07)}
   .src{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px} .src.own{background:rgba(255,210,122,.15);color:var(--gold)} .src.loan{background:rgba(143,208,255,.15);color:var(--blue)}
   .tbl tr.pend td{opacity:.75} .tbl tr.pend td:first-child::after{content:" · pending";color:var(--rose);font-size:10.5px;font-weight:700}
+
+  /* ===== Light, high-contrast theme (easy to read) ===== */
+  :root{--bg:#f6f7f4;--card:#ffffff;--line:#d6dbd5;--text:#111827;--muted:#4b5563;
+        --teal:#0f766e;--mint:#047857;--gold:#b45309;--rose:#be123c;--blue:#1d4ed8;--ink:#111827}
+  html,body{background:var(--bg)!important;color:var(--text);font-size:17px}
+  body{background:var(--bg)!important}
+  .card{background:#fff!important;border:1px solid var(--line)!important;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .hero{background:linear-gradient(140deg,#e7f6f1,#ffffff 70%)!important;border:1.5px solid #9fd8c9!important}
+  .hero .eyebrow{color:var(--teal)!important;font-weight:700}
+  .hero .sub,.pill,.s,.k,.note,.hsub,.legend,small{color:var(--muted)!important}
+  .logo{background:#d1f0e7!important}
+  .brand b{font-size:18px} .brand small{font-size:11px;color:var(--teal)!important}
+  .pill{background:#fff!important;border:1px solid var(--line)!important;font-size:13px!important}
+  .gbtn{background:#fff!important;color:#111827!important;border:1.5px solid #9ca3af!important;font-size:14px!important;padding:9px 14px!important}
+  .gbtn.ghost{background:#fff!important;color:#111827!important}
+  .btn{background:#fff!important;color:#111827!important;border:1.5px solid #9ca3af!important;font-size:15px!important}
+  .btn.solid{background:#0f766e!important;color:#fff!important;border-color:#0f766e!important}
+  .x{color:#be123c!important}
+  input,select,textarea{background:#fff!important;color:#111827!important;border:1.5px solid #9ca3af!important;font-size:16px!important}
+  label{color:#374151!important;font-size:14px!important}
+  .bar{background:#e5e7eb!important} .bar i{background:linear-gradient(90deg,#0f766e,#10b981)!important}
+  .hsum>div,.bsum>div,.split>div,.bprev>div,.kpis>div{background:#f9fafb!important;border:1px solid var(--line)!important}
+  .hsum .k,.bsum .k{font-size:12.5px!important;color:#374151!important;font-weight:600}
+  .hsum .v,.bsum .v{font-size:22px!important}
+  .hsum .s,.bsum .s{font-size:13px!important}
+  .oparts{font-size:13.5px!important;color:#374151!important} .oparts b{color:#111827!important}
+  .tbl{font-size:15px!important} .tbl th{font-size:12px!important;color:#374151!important;font-weight:700}
+  .tbl th,.tbl td{border-bottom:1px solid #e5e7eb!important;color:#111827}
+  .tbl tr.grp td{background:#f3f4f6!important;color:#374151!important;font-size:12px!important;font-weight:700}
+  .tbl tr.tot td{background:#e7f6f1!important;color:#064e3b!important}
+  .tbl td.note{color:#4b5563!important;font-size:13.5px!important}
+  .tag,.src,.st{filter:saturate(1.2) brightness(.8)}
+  .bprev b{color:#111827!important}
+  .toast{background:#111827!important;color:#fff!important;font-size:15px!important}
+  .robar{background:#ecfdf5!important;border-color:#6ee7b7!important;color:#065f46!important;font-size:15px!important}
+  .reqbar{background:#fff7ed!important;border-color:#fdba74!important;color:#7c2d12!important;font-size:15px!important}
+  .modal{background:rgba(17,24,39,.45)!important}
+  h2{color:#111827!important;font-size:15px!important}
+  .num{letter-spacing:-.01em}
+  .hero .sub{font-size:15px!important} .kpis .s,.split .s{font-size:13.5px!important} .kpis .k{font-size:12.5px!important;color:#374151!important;font-weight:600} .kpis .v{font-size:26px!important}
 </style>
 </head>
 <body>
@@ -250,7 +290,7 @@
       <div class="card">
         <h2>Balance over time</h2>
         <svg class="chart" id="chart" viewBox="0 0 600 200" preserveAspectRatio="none"></svg>
-        <div class="legend"><span><i style="background:#5fe0c0"></i>Current plan</span><span><i style="background:#ffd27a"></i>With planner prepayments</span></div>
+        <div class="legend"><span><i style="background:#0f766e"></i>Current plan</span><span><i style="background:#c2410c"></i>With planner prepayments</span></div>
       </div>
 
       <div class="card">
@@ -465,9 +505,9 @@
     const svg = $("chart"); if (!plan.rows.length) { svg.innerHTML = ""; return; }
     const W = 600, H = 200, max = plan.rows[0].bal + plan.rows[0].p, n = plan.rows.length;
     const path = rows => rows.map((r, i) => `${i ? "L" : "M"}${(i / (n - 1) * (W - 10) + 5).toFixed(1)} ${(H - 18 - r.bal / max * (H - 30)).toFixed(1)}`).join(" ");
-    const yrs = []; for (let i = 0; i < n; i += 60) yrs.push(`<text x="${(i / (n - 1) * (W - 10) + 5).toFixed(0)}" y="${H - 3}" fill="#8fa7a3" font-size="11">${plan.rows[i].date.getFullYear()}</text>`);
-    svg.innerHTML = `<path d="${path(plan.rows)} L${W - 5} ${H - 18} L5 ${H - 18} Z" fill="rgba(95,224,192,.12)"/><path d="${path(plan.rows)}" fill="none" stroke="#5fe0c0" stroke-width="2.5" vector-effect="non-scaling-stroke"/>` +
-      (alt && alt.rows.length ? `<path d="${path(alt.rows)}" fill="none" stroke="#ffd27a" stroke-width="2.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>` : "") + yrs.join("");
+    const yrs = []; for (let i = 0; i < n; i += 60) yrs.push(`<text x="${(i / (n - 1) * (W - 10) + 5).toFixed(0)}" y="${H - 3}" fill="#4b5563" font-size="12">${plan.rows[i].date.getFullYear()}</text>`);
+    svg.innerHTML = `<path d="${path(plan.rows)} L${W - 5} ${H - 18} L5 ${H - 18} Z" fill="rgba(15,118,110,.12)"/><path d="${path(plan.rows)}" fill="none" stroke="#0f766e" stroke-width="3" vector-effect="non-scaling-stroke"/>` +
+      (alt && alt.rows.length ? `<path d="${path(alt.rows)}" fill="none" stroke="#c2410c" stroke-width="3" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>` : "") + yrs.join("");
   }
   let yearly = false;
   function renderSchedule(plan){
@@ -575,7 +615,7 @@
     let cum = 0;
     $("stageTbl").innerHTML = h.costs.length ? `<thead><tr><th>Part</th><th>Cost</th><th>Paid</th><th>Balance</th></tr></thead><tbody>` +
       tiers.map((t, i) => { cum += t.total; const bal = t.total - t.paid;
-        return `<tr><td><b>${t.name}</b><div style="font-size:11px;color:var(--muted);white-space:normal">${t.note}</div></td><td class="num">${inr(t.total)}</td><td class="num" style="color:var(--mint)">${inr(t.paid)}</td><td class="num" style="color:${bal > 0 ? "var(--rose)" : "var(--mint)"}">${inr(Math.max(0, bal))}</td></tr>` +
+        return `<tr><td><b>${t.name}</b><div style="font-size:13px;color:var(--muted);white-space:normal">${t.note}</div></td><td class="num">${inr(t.total)}</td><td class="num" style="color:var(--mint)">${inr(t.paid)}</td><td class="num" style="color:${bal > 0 ? "var(--rose)" : "var(--mint)"}">${inr(Math.max(0, bal))}</td></tr>` +
           (t.extra ? `<tr><td colspan="4" class="note">${t.extra}</td></tr>` : "") +
           (i === 0 || i === 3 || i === 4 ? `<tr class="tot"><td>Running total${i === 0 ? " · flat" : i === 3 ? " · with govt charges (A)" : " · with possession charges (A + B)"}</td><td class="num">${inr(cum)}</td><td class="num">${inr(tiers.slice(0, i + 1).reduce((a, x) => a + x.paid, 0))}</td><td class="num">${inr(Math.max(0, cum - tiers.slice(0, i + 1).reduce((a, x) => a + x.paid, 0)))}</td></tr>` : ""); }).join("") +
       "</tbody>" : `<tr><td class="empty">No cost sheet yet.</td></tr>`;
