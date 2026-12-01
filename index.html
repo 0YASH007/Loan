@@ -113,6 +113,13 @@
   .hsum>div{padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
   body.ro #gSign,body.ro #gOut,body.ro #shareBtn,body.ro #addPayCard,body.ro .x,body.ro .bysel,body.ro #hToggle,body.ro #hForm,body.ro #bToggle,body.ro #bForm,body.ro #dToggle,body.ro #dForm,body.ro #lEdit,body.ro #lActs,body.ro #resetBtn,body.ro #setup{display:none!important}
   .robar{margin:10px 0 0;padding:10px 14px;border-radius:14px;background:rgba(95,224,192,.08);border:1px solid rgba(95,224,192,.3);font-size:13px;color:var(--muted)} .robar b{color:var(--mint)}
+  body.ro #accBtn{display:none!important}
+  .modal{position:fixed;inset:0;z-index:60;background:rgba(3,10,14,.72);display:grid;place-items:center;padding:16px}
+  .modal[hidden]{display:none} .modal .card{width:min(560px,100%);max-height:88vh;overflow:auto}
+  .acrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .acrow small{display:block;color:var(--muted);font-size:11.5px}
+  .reqbar{margin:10px 0 0;padding:12px 14px;border-radius:14px;background:rgba(255,184,107,.09);border:1px solid rgba(255,184,107,.4);font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  .askbox{max-width:440px;margin:40px auto;text-align:center} .askbox input{width:100%;margin:12px 0}
   .oparts{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:2px 10px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)} .oparts b{color:var(--ink,#e6f1f5);font-weight:600;text-align:right}
   .hsum .k{font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase} .hsum .v{font-size:17px;font-weight:800;margin-top:4px} .hsum .s{font-size:11px;color:var(--muted);margin-top:2px}
   .hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
@@ -133,7 +140,8 @@
     <div class="topr">
       <div class="pill"><i class="dot" id="syncDot"></i><span id="syncTxt">Loading…</span></div>
       <button class="gbtn" id="gSign" hidden><svg viewBox="0 0 48 48" width="16" height="16" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Sign in to sync</span></button>
-      <button class="gbtn ghost" id="shareBtn" hidden title="Share a read-only view">🔗 <span>Share view</span></button>
+      <button class="gbtn ghost" id="accBtn" hidden title="Who can view this">🔐 <span>Access</span></button>
+      <button class="gbtn ghost" id="shareBtn" hidden title="Share a read-only snapshot">🔗 <span>Share view</span></button>
       <button class="gbtn ghost" id="gOut" hidden title="Sign out">⎋</button>
     </div>
   </div>
@@ -286,6 +294,16 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
+<div class="modal" id="accModal" hidden><div class="card">
+  <h2>🔐 Who can view this <button class="btn" id="accClose">Close</button></h2>
+  <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Send the request link to family. They type their name and tap <b>Request access</b>, and you get a notification on your phone to approve. Once approved they see your figures live, read-only, without signing in.</p>
+  <div class="row-actions"><button class="btn solid" id="accLink">Share request link</button></div>
+  <div class="hsub" style="margin-top:14px">Phone notifications</div>
+  <p style="font-size:13px;color:var(--muted);margin:4px 0">Install the free <b>ntfy</b> app (Play Store / App Store), tap <b>+</b>, and subscribe to this topic:</p>
+  <div class="acrow"><b class="num" id="accTopic">…</b><button class="btn" id="accTopicCopy">Copy</button></div>
+  <div class="hsub" style="margin-top:14px">Waiting for approval</div><div id="accReqs"></div>
+  <div class="hsub" style="margin-top:14px">Approved viewers</div><div id="accViewers"></div>
+</div></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
@@ -310,12 +328,15 @@
   let L = null;   // { loan:{...}, disb:[], pays:[] }
   const BLANK = () => ({ loan: { bank: "", prop: "", sanctioned: 0, rate: 8.5, emi: 0, tenure: 240, emiStart: "", dueDay: 10, payers: [{ name: "Me", pct: 100 }] }, disb: [], pays: [], builder: { value: 0, demands: [] }, house: { costs: [], ledger: [], due: [] } });
   function lsLoad(){ try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch(e){ return null; } }
-  function lsSave(){ if (VIEW) return; try { localStorage.setItem(LS, JSON.stringify(L)); } catch(e){} }
+  function lsSave(){ if (VIEW || ASK) return; try { localStorage.setItem(LS, JSON.stringify(L)); } catch(e){} }
 
   // one-time private import: data arrives in the link's #fragment (never sent to the server, never in the repo)
   // read-only shared view: a snapshot carried in the link's #fragment; never saved or synced on the viewer's device
   let VIEW = null;
   try { const v = location.hash.match(/^#view=(.+)$/); if (v) VIEW = JSON.parse(decodeURIComponent(escape(atob(v[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch(e){ VIEW = null; }
+  // access-request link: #ask=<ownerUid>.<ntfyTopic> — viewer asks, owner approves from their phone, viewer then sees live data read-only
+  let ASK = null; { const a = location.hash.match(/^#ask=([A-Za-z0-9]+)\.([A-Za-z0-9_-]+)$/); if (a) ASK = { owner: a[1], topic: a[2] }; }
+  let APPROVE = null; { const a = location.hash.match(/^#approve=([A-Za-z0-9]+)$/); if (a) { APPROVE = a[1]; history.replaceState(null, "", location.pathname); } }
   const b64url = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   let pending = null;
   try { const m = location.hash.match(/^#import=(.+)$/); if (m) { pending = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); history.replaceState(null, "", location.pathname); } } catch(e){ pending = null; }
@@ -351,7 +372,7 @@
   }
 
   // ---------- render ----------
-  function render(){ $("shareBtn").hidden = !L || !!VIEW;
+  function render(){ $("shareBtn").hidden = !L || !!VIEW || !!ASK;
     if (!L || pending) { $("app").hidden = true; $("setup").hidden = false;
       if (pending && L) { $("blankBtn").textContent = pending.merge ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
       return; }
@@ -614,7 +635,7 @@
   // ---------- cloud (Firebase: Google sign-in, users/{uid}/loans/main) ----------
   var CLOUD = { user: null, save(){}, remove(){} };
   (function(){
-    if (VIEW) return;
+    if (VIEW || ASK) return;
     const fb = window.firebase; if (!fb) { setSync(false, "Offline · saved on this device"); return; }
     fb.initializeApp({ apiKey: "AIzaSyBGHYIOoxTrhrLs4ztttDgYJKQdy0Xf2A0", authDomain: "iphone-18-fund.firebaseapp.com", projectId: "iphone-18-fund",
       storageBucket: "iphone-18-fund.firebasestorage.app", messagingSenderId: "286858746328", appId: "1:286858746328:web:0731d0af8207631530faad" });
@@ -628,7 +649,8 @@
     $("gOut").onclick = () => auth.signOut();
     auth.getRedirectResult().catch(() => {});
     auth.onAuthStateChanged(async u => {
-      if (unsub) { unsub(); unsub = null; } CLOUD.user = u; $("gSign").hidden = !!u; $("gOut").hidden = !u;
+      if (unsub) { unsub(); unsub = null; } CLOUD.user = u; $("gSign").hidden = !!u; $("gOut").hidden = !u; $("accBtn").hidden = !u;
+      if (u) ACCESS.start(fs, u); else ACCESS.stop();
       if (!u) { setSync(false, "Saved on this device · sign in to sync"); return; }
       setSync(true, "Syncing…");
       try { const s = await ref().get(); if (!s.exists && L) await ref().set(JSON.parse(JSON.stringify(L))); }
@@ -643,8 +665,90 @@
     });
   })();
 
+  // ---------- access requests (owner side) ----------
+  var ACCESS = (function(){
+    let fsr = null, user = null, topic = "", offR = null, offV = null, reqs = [], viewers = [], seen = new Set();
+    const base = () => fsr.collection("users").doc(user.uid);
+    const askUrl = () => location.origin + location.pathname + "#ask=" + user.uid + "." + topic;
+    async function ensureTopic(){ const m = base().collection("meta").doc("access"); const s = await m.get();
+      if (s.exists && s.data().topic) return s.data().topic;
+      const t = "loan-" + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+      await m.set({ topic: t }, { merge: true }); return t; }
+    function paint(){
+      const when = t => t && t.toDate ? t.toDate().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+      $("accReqs").innerHTML = reqs.length ? reqs.map(r => `<div class="acrow"><div><b>${esc(r.name)}</b><small>asked ${when(r.at)}</small></div><div><button class="btn solid" data-appr="${r.id}">Approve</button> <button class="btn" data-deny="${r.id}">Deny</button></div></div>`).join("") : `<div class="acrow"><small>No requests right now.</small></div>`;
+      $("accViewers").innerHTML = viewers.length ? viewers.map(v => `<div class="acrow"><div><b>${esc(v.name)}</b><small>approved ${when(v.at)}</small></div><button class="btn" data-revoke="${v.id}">Remove</button></div>`).join("") : `<div class="acrow"><small>Nobody yet.</small></div>`;
+      let bar = $("reqBar"); const pend = reqs;
+      if (pend.length) { if (!bar) { bar = document.createElement("div"); bar.id = "reqBar"; bar.className = "reqbar"; document.querySelector(".top").after(bar); }
+        const r = pend.find(x => x.id === APPROVE) || pend[0];
+        bar.innerHTML = `<span>🔔 <b>${esc(r.name)}</b> wants to view your loan tracker${pend.length > 1 ? ` (+${pend.length - 1} more)` : ""}.</span><span><button class="btn solid" data-appr="${r.id}">Approve</button> <button class="btn" data-deny="${r.id}">Deny</button></span>`; }
+      else if (bar) bar.remove(); }
+    async function approve(id){ const r = reqs.find(x => x.id === id); if (!r) return;
+      await base().collection("viewers").doc(id).set({ name: r.name, at: firebase.firestore.FieldValue.serverTimestamp() });
+      await base().collection("requests").doc(id).delete(); toast(`Approved <b>${esc(r.name)}</b>. They can now see your figures.`); }
+    async function deny(id){ await base().collection("requests").doc(id).delete(); toast("Request denied."); }
+    async function revoke(id){ await base().collection("viewers").doc(id).delete(); toast("Access removed."); }
+    document.addEventListener("click", e => { const a = e.target.closest("[data-appr]"), d = e.target.closest("[data-deny]"), v = e.target.closest("[data-revoke]");
+      if (a) approve(a.dataset.appr).catch(err => toast("Couldn't approve: " + err.code)); if (d) deny(d.dataset.deny).catch(() => {}); if (v) revoke(v.dataset.revoke).catch(() => {}); });
+    $("accBtn").onclick = () => { $("accModal").hidden = false; paint(); };
+    $("accClose").onclick = () => { $("accModal").hidden = true; };
+    $("accTopicCopy").onclick = () => navigator.clipboard.writeText(topic).then(() => toast("Topic copied — paste it in the ntfy app."), () => prompt("Topic:", topic));
+    $("accLink").onclick = async () => { const url = askUrl();
+      try { if (navigator.share) { await navigator.share({ title: "View my home loan tracker", text: "Tap to request access", url }); return; } } catch(e){ if (e && e.name === "AbortError") return; }
+      try { await navigator.clipboard.writeText(url); toast("Request link copied."); } catch(e){ prompt("Copy this link:", url); } };
+    return {
+      async start(fs, u){ fsr = fs; user = u; try { topic = await ensureTopic(); $("accTopic").textContent = topic; } catch(e){ return; }
+        offR = base().collection("requests").onSnapshot(q => { reqs = q.docs.map(d => ({ id: d.id, ...d.data() }));
+          reqs.forEach(r => { if (!seen.has(r.id)) { seen.add(r.id); try { if (Notification.permission === "granted" && document.hidden) new Notification("Access request", { body: r.name + " wants to view your loan tracker" }); } catch(e){} } });
+          paint(); }, () => {});
+        offV = base().collection("viewers").onSnapshot(q => { viewers = q.docs.map(d => ({ id: d.id, ...d.data() })); paint(); }, () => {});
+        if (APPROVE) $("accModal").hidden = false; },
+      stop(){ if (offR) offR(); if (offV) offV(); offR = offV = null; }
+    };
+  })();
+
+  // ---------- asking for access (viewer side, no Google sign-in) ----------
+  (function(){
+    if (!ASK) return;
+    document.body.classList.add("ro"); setSync(false, "Read-only · asking for access");
+    const fb = window.firebase; if (!fb) return;
+    fb.initializeApp({ apiKey: "AIzaSyBGHYIOoxTrhrLs4ztttDgYJKQdy0Xf2A0", authDomain: "iphone-18-fund.firebaseapp.com", projectId: "iphone-18-fund",
+      storageBucket: "iphone-18-fund.firebasestorage.app", messagingSenderId: "286858746328", appId: "1:286858746328:web:0731d0af8207631530faad" });
+    const auth = fb.auth(), fs = fb.firestore(), own = fs.collection("users").doc(ASK.owner);
+    const box = document.createElement("div"); box.className = "card askbox"; document.querySelector(".top").after(box);
+    const show = h => { box.hidden = false; box.innerHTML = h; };
+    let offData = null;
+    function live(){ box.hidden = true; if (offData) return;
+      offData = own.collection("loans").doc("main").onSnapshot(s => { L = s.exists ? s.data() : null; setSync(true, "Live · read-only"); render(); },
+        () => { offData = null; L = null; render(); ask("Your access was removed. You can ask again."); }); }
+    function ask(note){ show(`<div style="font-size:44px">🔐</div><h2 style="justify-content:center">Ask to view this loan tracker</h2>
+      <p style="color:var(--muted);font-size:14px">${note || "The owner gets a notification on their phone. Once they approve, you'll see the figures here, read-only."}</p>
+      <input id="askName" maxlength="40" placeholder="Your name" autocomplete="name"><button class="btn solid" id="askGo" style="width:100%">Request access</button>`);
+      $("askGo").onclick = send; }
+    async function send(){ const name = ($("askName").value || "").trim(); if (!name) { toast("Type your name first."); return; }
+      $("askGo").disabled = true;
+      try { const u = auth.currentUser || (await auth.signInAnonymously()).user;
+        await own.collection("requests").doc(u.uid).set({ name, at: fb.firestore.FieldValue.serverTimestamp() });
+        const approveUrl = location.origin + location.pathname + "#approve=" + u.uid;
+        fetch("https://ntfy.sh/" + ASK.topic, { method: "POST", body: name + " wants to view your home loan tracker. Tap to approve.",
+          headers: { Title: "Access request", Priority: "high", Tags: "house", Click: approveUrl, Actions: "view, Approve, " + approveUrl } }).catch(() => {});
+        wait(u, name); }
+      catch(e){ $("askGo").disabled = false; toast("Couldn't send the request: " + (e.code || e.message)); } }
+    function wait(u, name){ show(`<div style="font-size:44px">⏳</div><h2 style="justify-content:center">Waiting for approval</h2>
+      <p style="color:var(--muted);font-size:14px">Request sent${name ? " as <b>" + esc(name) + "</b>" : ""}. Keep this page open — it opens by itself once approved.</p>`);
+      const offV = own.collection("viewers").doc(u.uid).onSnapshot(s => { if (s.exists) { offV(); offQ(); live(); } }, () => {});
+      const offQ = own.collection("requests").doc(u.uid).onSnapshot(s => { if (!s.exists && !s.metadata.fromCache) setTimeout(async () => {
+        const v = await own.collection("viewers").doc(u.uid).get().catch(() => null); if (!v || !v.exists) { offV(); offQ(); ask("Your request wasn't approved. You can ask again."); } }, 1500); }, () => {}); }
+    show(`<p style="color:var(--muted)">Checking…</p>`);
+    auth.onAuthStateChanged(async u => { if (!u) { ask(); return; }
+      try { const v = await own.collection("viewers").doc(u.uid).get(); if (v.exists) { live(); return; }
+        const r = await own.collection("requests").doc(u.uid).get(); if (r.exists) { wait(u, r.data().name); return; } } catch(e){}
+      ask(); });
+  })();
+
   // ---------- boot ----------
-  L = VIEW ? VIEW.data : lsLoad();
+  L = VIEW ? VIEW.data : ASK ? null : lsLoad();
+  if (ASK) pending = null;
   if (VIEW) { pending = null; document.body.classList.add("ro");
     const bar = document.createElement("div"); bar.className = "robar";
     bar.innerHTML = `👁️ <b>Read-only view</b> shared on ${esc(VIEW.at || "")} · a snapshot, it won't update and nothing here can be changed.`;
