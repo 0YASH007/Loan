@@ -177,6 +177,8 @@
   .tgt .k{font-size:13px;font-weight:700;color:#374151;letter-spacing:.04em;text-transform:uppercase}
   .tgt .v{font-size:28px;font-weight:800;margin-top:6px} .tgt .s{font-size:14px;color:#4b5563;margin-top:4px;line-height:1.45}
   .tgt .bar{height:12px;margin-top:10px} .tgt b{color:#111827}
+  .rolechip{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3730a3;margin-left:4px} .rolechip.ed{background:#ecfdf5;color:#065f46}
+  body.guestedit #resetBtn,body.guestedit #shareBtn,body.guestedit #accBtn,body.guestedit #gSign,body.guestedit #gOut,body.guestedit #blankBtn,body.guestedit #importBtn{display:none!important}
 </style>
 </head>
 <body>
@@ -743,20 +745,23 @@
       await m.set({ topic: t }, { merge: true }); return t; }
     function paint(){
       const when = t => t && t.toDate ? t.toDate().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
-      $("accReqs").innerHTML = reqs.length ? reqs.map(r => `<div class="acrow"><div><b>${esc(r.name)}</b><small>asked ${when(r.at)}</small></div><div><button class="btn solid" data-appr="${r.id}">Approve</button> <button class="btn" data-deny="${r.id}">Deny</button></div></div>`).join("") : `<div class="acrow"><small>No requests right now.</small></div>`;
-      $("accViewers").innerHTML = viewers.length ? viewers.map(v => `<div class="acrow"><div><b>${esc(v.name)}</b><small>approved ${when(v.at)}</small></div><button class="btn" data-revoke="${v.id}">Remove</button></div>`).join("") : `<div class="acrow"><small>Nobody yet.</small></div>`;
+      $("accReqs").innerHTML = reqs.length ? reqs.map(r => `<div class="acrow"><div><b>${esc(r.name)}</b><small>asked ${when(r.at)}</small></div><div><button class="btn solid" data-appr="${r.id}" data-role="viewer">👁 View only</button> <button class="btn solid" data-appr="${r.id}" data-role="editor">✏️ Editor</button> <button class="btn" data-deny="${r.id}">Deny</button></div></div>`).join("") : `<div class="acrow"><small>No requests right now.</small></div>`;
+      $("accViewers").innerHTML = viewers.length ? viewers.map(v => { const ed = v.role === "editor";
+        return `<div class="acrow"><div><b>${esc(v.name)}</b> <span class="rolechip ${ed ? "ed" : ""}">${ed ? "✏️ Editor" : "👁 View only"}</span><small>approved ${when(v.at)}</small></div><div><button class="btn" data-setrole="${v.id}:${ed ? "viewer" : "editor"}">${ed ? "Make view-only" : "Make editor"}</button> <button class="btn" data-revoke="${v.id}">Remove</button></div></div>`; }).join("") : `<div class="acrow"><small>Nobody yet.</small></div>`;
       let bar = $("reqBar"); const pend = reqs;
       if (pend.length) { if (!bar) { bar = document.createElement("div"); bar.id = "reqBar"; bar.className = "reqbar"; document.querySelector(".top").after(bar); }
         const r = pend.find(x => x.id === APPROVE) || pend[0];
-        bar.innerHTML = `<span>🔔 <b>${esc(r.name)}</b> wants to view your loan tracker${pend.length > 1 ? ` (+${pend.length - 1} more)` : ""}.</span><span><button class="btn solid" data-appr="${r.id}">Approve</button> <button class="btn" data-deny="${r.id}">Deny</button></span>`; }
+        bar.innerHTML = `<span>🔔 <b>${esc(r.name)}</b> wants to view your loan tracker${pend.length > 1 ? ` (+${pend.length - 1} more)` : ""}.</span><span><button class="btn solid" data-appr="${r.id}" data-role="viewer">👁 View only</button> <button class="btn solid" data-appr="${r.id}" data-role="editor">✏️ Editor</button> <button class="btn" data-deny="${r.id}">Deny</button></span>`; }
       else if (bar) bar.remove(); }
-    async function approve(id){ const r = reqs.find(x => x.id === id); if (!r) return;
-      await base().collection("viewers").doc(id).set({ name: r.name, at: firebase.firestore.FieldValue.serverTimestamp() });
-      await base().collection("requests").doc(id).delete(); toast(`Approved <b>${esc(r.name)}</b>. They can now see your figures.`); }
+    async function approve(id, role){ const r = reqs.find(x => x.id === id); if (!r) return; role = role === "editor" ? "editor" : "viewer";
+      await base().collection("viewers").doc(id).set({ name: r.name, role, at: firebase.firestore.FieldValue.serverTimestamp() });
+      await base().collection("requests").doc(id).delete(); toast(`Approved <b>${esc(r.name)}</b> as ${role === "editor" ? "<b>editor</b> — they can add and change entries" : "<b>view only</b>"}.`); }
+    async function setRole(id, role){ await base().collection("viewers").doc(id).set({ role }, { merge: true }); toast(role === "editor" ? "Now an <b>editor</b>." : "Now <b>view only</b>."); }
     async function deny(id){ await base().collection("requests").doc(id).delete(); toast("Request denied."); }
     async function revoke(id){ await base().collection("viewers").doc(id).delete(); toast("Access removed."); }
-    document.addEventListener("click", e => { const a = e.target.closest("[data-appr]"), d = e.target.closest("[data-deny]"), v = e.target.closest("[data-revoke]");
-      if (a) approve(a.dataset.appr).catch(err => toast("Couldn't approve: " + err.code)); if (d) deny(d.dataset.deny).catch(() => {}); if (v) revoke(v.dataset.revoke).catch(() => {}); });
+    document.addEventListener("click", e => { const a = e.target.closest("[data-appr]"), d = e.target.closest("[data-deny]"), v = e.target.closest("[data-revoke]"), sr = e.target.closest("[data-setrole]");
+      if (sr) { const [id, role] = sr.dataset.setrole.split(":"); setRole(id, role).catch(err => toast("Couldn't change: " + err.code)); }
+      if (a) approve(a.dataset.appr, a.dataset.role).catch(err => toast("Couldn't approve: " + err.code)); if (d) deny(d.dataset.deny).catch(() => {}); if (v) revoke(v.dataset.revoke).catch(() => {}); });
     $("accBtn").onclick = () => { $("accModal").hidden = false; paint(); };
     $("accClose").onclick = () => { $("accModal").hidden = true; };
     $("accTopicCopy").onclick = () => navigator.clipboard.writeText(topic).then(() => toast("Topic copied — paste it in the ntfy app."), () => prompt("Topic:", topic));
@@ -785,8 +790,17 @@
     const box = document.createElement("div"); box.className = "card askbox"; document.querySelector(".top").after(box);
     const show = h => { box.hidden = false; box.innerHTML = h; };
     let offData = null;
+    let isEditor = false, offRole = null;
+    function applyRole(role){ isEditor = role === "editor";
+      document.body.classList.toggle("ro", !isEditor); document.body.classList.toggle("guestedit", isEditor);
+      CLOUD.save = isEditor ? (() => { if (!L) return; own.collection("loans").doc("main").set(JSON.parse(JSON.stringify(L))).catch(e => toast("Couldn't save: " + (e.code || e.message))); }) : () => {};
+      const rb = $("roBar"); if (rb) rb.innerHTML = isEditor ? "✏️ <b>You can edit</b> · changes save to the owner's tracker straight away." : "👁️ <b>View only</b> · updates live when the owner makes changes.";
+      setSync(true, isEditor ? "Live · editor" : "Live · read-only"); render(); }
     function live(){ box.hidden = true; if (offData) return;
-      offData = own.collection("loans").doc("main").onSnapshot(s => { L = s.exists ? s.data() : null; setSync(true, "Live · read-only"); render(); },
+      if (!$("roBar")) { const rb = document.createElement("div"); rb.id = "roBar"; rb.className = "robar"; document.querySelector(".top").after(rb); }
+      const uid = auth.currentUser && auth.currentUser.uid;
+      if (uid && !offRole) offRole = own.collection("viewers").doc(uid).onSnapshot(s => { if (s.exists) applyRole(s.data().role); }, () => {});
+      offData = own.collection("loans").doc("main").onSnapshot(s => { if (s.metadata.hasPendingWrites) return; L = s.exists ? s.data() : null; render(); },
         () => { offData = null; L = null; render(); ask("Your access was removed. You can ask again."); }); }
     function ask(note){ show(`<div style="font-size:44px">🔐</div><h2 style="justify-content:center">Ask to view this loan tracker</h2>
       <p style="color:var(--muted);font-size:14px">${note || "The owner gets a notification on their phone. Once they approve, you'll see the figures here, read-only."}</p>
