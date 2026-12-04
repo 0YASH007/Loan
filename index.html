@@ -177,6 +177,13 @@
   .tgt .k{font-size:13px;font-weight:700;color:#374151;letter-spacing:.04em;text-transform:uppercase}
   .tgt .v{font-size:28px;font-weight:800;margin-top:6px} .tgt .s{font-size:14px;color:#4b5563;margin-top:4px;line-height:1.45}
   .tgt .bar{height:12px;margin-top:10px} .tgt b{color:#111827}
+  .sbox{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:14px}
+  .sbox thead th{position:sticky;top:0;background:#fff;z-index:1}
+  .cnt{display:inline-block;min-width:22px;padding:1px 8px;border-radius:999px;background:#e7f6f1;color:#065f46;font-size:12px;font-weight:700;letter-spacing:0;text-align:center}
+  .cnt:empty{display:none} .x.ed{color:#1d4ed8!important;margin-right:2px}
+  body.ro .x.ed{display:none!important}
+  .edf{display:grid;gap:10px} .edf label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#374151!important}
+  .edf label.cb{flex-direction:row;align-items:center;gap:8px}
 </style>
 </head>
 <body>
@@ -253,14 +260,14 @@
         </div>
         <div class="hgrid">
           <div><div class="hsub">Cost sheet</div><div class="tw"><table class="tbl" id="costTbl"></table></div></div>
-          <div><div class="hsub">Payments to builder & govt</div><div class="tw"><table class="tbl" id="ledTbl"></table></div></div>
+          <div><div class="hsub">Payments to builder & govt <span class="cnt" id="ledCnt"></span></div><div class="tw sbox"><table class="tbl" id="ledTbl"></table></div></div>
         </div>
         <div class="hsub" style="margin-top:14px">Payment due (as per your sheet)</div>
         <div class="tw"><table class="tbl" id="dueTbl"></table></div>
       </div>
 
       <div class="card span2 builder">
-        <h2>🏗️ Builder demands <button class="btn" id="bToggle">+ New demand</button></h2>
+        <h2><span>🏗️ Builder demands <span class="cnt" id="bCnt"></span></span> <button class="btn" id="bToggle">+ New demand</button></h2>
         <div class="bset">
           <label>House value (₹)<input id="bVal" inputmode="decimal"></label>
           <label>Home loan (₹)<input id="bLoan" inputmode="decimal"></label>
@@ -276,12 +283,12 @@
           <div class="row-actions full" style="grid-column:1/-1"><button class="btn solid" id="bAdd">Add demand</button></div>
         </div>
         <div class="bsum" id="bSum"></div>
-        <div class="tw" style="margin-top:10px"><table class="tbl" id="bTbl"></table></div>
+        <div class="tw sbox" style="margin-top:10px"><table class="tbl" id="bTbl"></table></div>
       </div>
 
       <div class="card span2">
-        <h2>Payments <span id="payCount" style="letter-spacing:0;text-transform:none"></span></h2>
-        <div class="tw"><table class="tbl" id="payTbl"></table></div>
+        <h2>Payments <span class="cnt" id="payCount"></span></h2>
+        <div class="tw sbox"><table class="tbl" id="payTbl"></table></div>
       </div>
 
       <div class="card">
@@ -301,14 +308,14 @@
       </div>
 
       <div class="card">
-        <h2>Disbursements <button class="btn" id="dToggle">+ Add</button></h2>
+        <h2><span>Disbursements <span class="cnt" id="dCnt"></span></span> <button class="btn" id="dToggle">+ Add</button></h2>
         <div class="form" id="dForm" hidden>
           <label>Date<input type="date" id="dDate"></label>
           <label>Amount (₹)<input id="dAmt" inputmode="decimal"></label>
           <label class="full">Note<input id="dNote" maxlength="80" placeholder="e.g. 5th slab to builder"></label>
           <div class="row-actions full" style="grid-column:1/-1"><button class="btn solid" id="dAdd">Add disbursement</button></div>
         </div>
-        <div class="tw" style="margin-top:10px"><table class="tbl" id="disTbl"></table></div>
+        <div class="tw sbox" style="margin-top:10px"><table class="tbl" id="disTbl"></table></div>
       </div>
 
       <div class="card">
@@ -341,6 +348,11 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
+<div class="modal" id="edModal" hidden><div class="card">
+  <h2 id="edTitle">Edit <button class="btn" id="edClose">Cancel</button></h2>
+  <div class="edf" id="edBody"></div>
+  <div class="row-actions" style="margin-top:12px"><button class="btn solid" id="edSave">Save changes</button></div>
+</div></div>
 <div class="modal" id="accModal" hidden><div class="card">
   <h2>🔐 Who can view this <button class="btn" id="accClose">Close</button></h2>
   <p style="font-size:13px;color:var(--muted);margin:0 0 12px">Send the request link to family. They type their name and tap <b>Request access</b>, and you get a notification on your phone to approve. Once approved they see your figures live, read-only, without signing in.</p>
@@ -494,15 +506,15 @@
 
   function renderPays(){
     const rows = [...L.pays].sort((a, b) => a.date < b.date ? 1 : -1);
-    $("payCount").textContent = rows.length ? rows.length + " entries" : "";
+    $("payCount").textContent = rows.length ? String(rows.length) : "";
     $("payTbl").innerHTML = rows.length ? `<thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Paid by</th><th>Note</th><th></th></tr></thead><tbody>` +
-      rows.map(p => `<tr><td>${fmtD(p.date)}</td><td><span class="tag t-${p.type}">${{ interest: "Interest", emi: "EMI", prepay: "Prepayment" }[p.type]}</span></td><td class="num">${inr(p.amount, num(p.amount) % 1 ? 2 : 0)}</td><td><select class="bysel" data-id="${p.id}">${payers().map(x => `<option${x.name === p.by ? " selected" : ""}>${esc(x.name)}</option>`).join("")}<option value=""${p.by ? "" : " selected"}>—</option></select></td><td class="note">${esc(p.note || "")}</td><td><button class="x" data-del="pay:${p.id}">✕</button></td></tr>`).join("") + "</tbody>"
+      rows.map(p => `<tr><td>${fmtD(p.date)}</td><td><span class="tag t-${p.type}">${{ interest: "Interest", emi: "EMI", prepay: "Prepayment" }[p.type]}</span></td><td class="num">${inr(p.amount, num(p.amount) % 1 ? 2 : 0)}</td><td><select class="bysel" data-id="${p.id}">${payers().map(x => `<option${x.name === p.by ? " selected" : ""}>${esc(x.name)}</option>`).join("")}<option value=""${p.by ? "" : " selected"}>—</option></select></td><td class="note">${esc(p.note || "")}</td><td><button class="x ed" data-edit="pay:${p.id}" title="Edit">✎</button><button class="x" data-del="pay:${p.id}">✕</button></td></tr>`).join("") + "</tbody>"
       : `<tr><td class="empty">No payments yet.</td></tr>`;
   }
   function renderDisb(){
-    const rows = [...L.disb].sort((a, b) => a.date < b.date ? -1 : 1); let run = 0;
+    const rows = [...L.disb].sort((a, b) => a.date < b.date ? -1 : 1); let run = 0; $("dCnt").textContent = rows.length ? String(rows.length) : "";
     $("disTbl").innerHTML = rows.length ? `<thead><tr><th>Date</th><th>Amount</th><th>Total</th><th>Note</th><th></th></tr></thead><tbody>` +
-      rows.map(d => { run += num(d.amount); return `<tr><td>${fmtD(d.date)}</td><td class="num">${inr(d.amount)}</td><td class="num">${inr(run)}</td><td class="note">${esc(d.note || "")}</td><td><button class="x" data-del="dis:${d.id}">✕</button></td></tr>`; }).join("") +
+      rows.map(d => { run += num(d.amount); return `<tr><td>${fmtD(d.date)}</td><td class="num">${inr(d.amount)}</td><td class="num">${inr(run)}</td><td class="note">${esc(d.note || "")}</td><td><button class="x ed" data-edit="dis:${d.id}" title="Edit">✎</button><button class="x" data-del="dis:${d.id}">✕</button></td></tr>`; }).join("") +
       `</tbody><tfoot><tr><td>Still to come</td><td class="num">${inr(Math.max(0, L.loan.sanctioned - run))}</td><td></td><td class="note">of ${inr(L.loan.sanctioned)} sanctioned</td><td></td></tr></tfoot>`
       : `<tr><td class="empty">No disbursements yet.</td></tr>`;
   }
@@ -554,7 +566,7 @@
     const b = L.builder || (L.builder = { value: 0, demands: [] }), sh = bShares();
     if (document.activeElement !== $("bVal")) $("bVal").value = b.value || ""; if (document.activeElement !== $("bLoan")) $("bLoan").value = b.loan || L.loan.sanctioned || "";
     $("bOwnPct").textContent = sh.v ? (sh.own * 100).toFixed(2) + "%" : "—"; $("bBankPct").textContent = sh.v ? (sh.bank * 100).toFixed(2) + "%" : "—";
-    const ds = [...b.demands].sort((x, y) => x.date < y.date ? -1 : 1);
+    const ds = [...b.demands].sort((x, y) => x.date < y.date ? -1 : 1); $("bCnt").textContent = ds.length ? String(ds.length) : "";
     let demTot = 0, ownDue = 0, bankDue = 0, ownPaid = 0, bankPaid = 0;
     ds.forEach(d => { const a = num(d.amount) + num(d.gst), po = num(d.paidOwn), pb = num(d.paidBank); demTot += a; ownPaid += po; bankPaid += pb;
       if (po + pb < a - 1) { ownDue += Math.max(0, a * sh.own - po); bankDue += Math.max(0, a * sh.bank - pb); } });
@@ -571,7 +583,7 @@
         return `<tr><td>${fmtD(d.date)}</td><td style="text-align:left">${esc(d.stage || "")}${num(d.pct) ? ` <span style="color:var(--muted);font-size:11px">${num(d.pct)}%</span>` : ""}</td><td class="num">${inr(a)}${num(d.gst) ? `<div style="font-size:10.5px;color:var(--muted)">incl. GST ${inr(d.gst)}</div>` : ""}</td>
           <td class="num" style="color:var(--gold)">${inr(o)}</td><td class="num" style="color:var(--blue)">${inr(k)}</td>
           <td><input class="payin" data-b="${d.id}:paidOwn" value="${po || ""}" placeholder="0" inputmode="decimal"></td><td><input class="payin" data-b="${d.id}:paidBank" value="${pb || ""}" placeholder="0" inputmode="decimal"></td>
-          <td><span class="st ${done ? "done" : po + pb ? "part" : "due"}">${done ? "Paid" : po + pb ? "Part paid" : "Due"}</span></td><td><button class="x" data-del="dem:${d.id}">✕</button></td></tr>`; }).join("") + "</tbody>"
+          <td><span class="st ${done ? "done" : po + pb ? "part" : "due"}">${done ? "Paid" : po + pb ? "Part paid" : "Due"}</span></td><td><button class="x ed" data-edit="dem:${d.id}" title="Edit">✎</button><button class="x" data-del="dem:${d.id}">✕</button></td></tr>`; }).join("") + "</tbody>"
       : "";
     bPreview();
   }
@@ -602,6 +614,7 @@
     $("costTbl").innerHTML = h.costs.length ? `<tbody>${h.rate && h.sqft ? `<tr><td>${h.sqft} sq ft × ${inr(h.rate)}</td><td class="num">${inr(h.sqft * h.rate)}</td></tr>` : ""}` +
       rowsFor("A", "A · Flat, taxes & registration") + rowsFor("B", "B · Miscellaneous") + (A && B ? `<tr class="tot"><td>Total A + B</td><td class="num">${inr(A + B)}</td></tr>` : "") + rowsFor("Other", "CC · kept aside (not in totals)") + "</tbody>"
       : `<tr><td class="empty">No cost sheet yet.</td></tr>`;
+    $("ledCnt").textContent = h.ledger.length ? String(h.ledger.length) : "";
     const led = [...h.ledger].sort((a, b) => (a.pending - b.pending) || ((a.date || "9") < (b.date || "9") ? -1 : 1));
     const isCC = x => x.src === "cc" || /^CC\b.*cash/i.test(x.desc || "");
     const aside = led.filter(isCC), paid = led.filter(x => !x.pending && !isCC(x)), pend = led.filter(x => x.pending && !isCC(x));
@@ -609,7 +622,7 @@
     const pOwn = pend.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), pLoan = pend.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     $("ledTbl").innerHTML = led.length ? `<thead><tr><th>Date</th><th>Description</th><th>From</th><th>Amount</th><th></th></tr></thead><tbody>` +
       led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span></td><td class="num">${inr(x.amount)}</td>
-        <td>${x.pending ? `<button class="x" data-hpaid="${x.id}" title="Mark paid">✓</button>` : ""}<button class="x" data-del="led:${x.id}">✕</button></td></tr>`).join("") +
+        <td>${x.pending ? `<button class="x" data-hpaid="${x.id}" title="Mark paid">✓</button>` : ""}<button class="x ed" data-edit="led:${x.id}" title="Edit">✎</button><button class="x" data-del="led:${x.id}">✕</button></td></tr>`).join("") +
       `</tbody><tfoot><tr class="tot"><td colspan="3">Paid · own ${inr(own)} + loan ${inr(loan)}</td><td class="num">${inr(own + loan)}</td><td></td></tr>` +
       (pend.length ? `<tr><td colspan="3" style="color:var(--rose)">Pending · own ${inr(pOwn)} + loan ${inr(pLoan)}</td><td class="num">${inr(pOwn + pLoan)}</td><td></td></tr>` : "") + "</tfoot>"
       : `<tr><td class="empty">No payments yet.</td></tr>`;
@@ -699,6 +712,29 @@
     L = Object.assign(BLANK(), pending); (L.disb || []).forEach(d => d.id = d.id || uid()); (L.pays || []).forEach(p => p.id = p.id || uid());
     pending = null; commit(CLOUD.user ? "Loan loaded and saved to your account." : "Loan loaded on this device. Sign in to sync it."); };
 
+
+  // ---------- edit any entry (payments, disbursements, builder demands, house payments) ----------
+  const EDF = {
+    pay: { title: "Payment", list: () => L.pays, f: [["date", "Date", "d"], ["type", "Type", ["interest:Pre-EMI interest", "emi:EMI", "prepay:Prepayment"]], ["amount", "Amount (₹)", "n"], ["note", "Note", "t"]] },
+    dis: { title: "Disbursement", list: () => L.disb, f: [["date", "Date", "d"], ["amount", "Amount (₹)", "n"], ["note", "Note", "t"]] },
+    dem: { title: "Builder demand", list: () => L.builder.demands, f: [["date", "Date", "d"], ["stage", "Stage", "t"], ["pct", "Stage % of house value", "n"], ["amount", "Demand amount (₹, without GST)", "n"], ["gst", "GST (₹)", "n"], ["paidOwn", "You paid (₹)", "n"], ["paidBank", "Bank paid (₹)", "n"]] },
+    led: { title: "House payment", list: () => L.house.ledger, f: [["date", "Date", "d"], ["desc", "Description", "t"], ["amount", "Amount (₹)", "n"], ["src", "Paid from", ["own:Own funds", "loan:Home loan"]], ["pending", "Not paid yet (pending)", "c"]] } };
+  let ED = null;
+  document.addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if (!b || VIEW || ASK) return;
+    const [k, id] = b.dataset.edit.split(":"), cfg = EDF[k], x = cfg && cfg.list().find(y => y.id === id); if (!x) return; ED = { k, id };
+    $("edTitle").firstChild.textContent = "Edit · " + cfg.title + " ";
+    $("edBody").innerHTML = cfg.f.map(([f, lab, t]) => Array.isArray(t)
+      ? `<label>${lab}<select data-ef="${f}">${t.map(o => { const [v, l] = o.split(":"); return `<option value="${v}"${x[f] === v ? " selected" : ""}>${l}</option>`; }).join("")}</select></label>`
+      : t === "c" ? `<label class="cb"><input type="checkbox" data-ef="${f}"${x[f] ? " checked" : ""} style="width:auto"> ${lab}</label>`
+      : `<label>${lab}<input data-ef="${f}" ${t === "d" ? 'type="date"' : t === "n" ? 'inputmode="decimal"' : ""} value="${esc(x[f] ?? "")}"></label>`).join("");
+    $("edModal").hidden = false; });
+  $("edClose").onclick = () => { $("edModal").hidden = true; ED = null; };
+  $("edModal").onclick = e => { if (e.target === $("edModal")) { $("edModal").hidden = true; ED = null; } };
+  $("edSave").onclick = () => { if (!ED) return; const cfg = EDF[ED.k], x = cfg.list().find(y => y.id === ED.id); if (!x) return;
+    for (const [f, lab, t] of cfg.f) { const el = $("edBody").querySelector(`[data-ef="${f}"]`); if (!el) continue;
+      x[f] = t === "c" ? el.checked : t === "n" ? (el.value.trim() === "" ? (f === "amount" ? x[f] : 0) : num(el.value)) : el.value.trim(); }
+    if (ED.k === "led" && !x.pending && !x.date) x.date = today();
+    $("edModal").hidden = true; ED = null; commit("Saved."); };
   // ---------- cloud (Firebase: Google sign-in, users/{uid}/loans/main) ----------
   var CLOUD = { user: null, save(){}, remove(){} };
   (function(){
