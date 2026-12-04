@@ -171,6 +171,12 @@
   h2{color:#111827!important;font-size:15px!important}
   .num{letter-spacing:-.01em}
   .hero .sub{font-size:15px!important} .kpis .s,.split .s{font-size:13.5px!important} .kpis .k{font-size:12.5px!important;color:#374151!important;font-weight:600} .kpis .v{font-size:26px!important}
+  .tgt{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  @media(min-width:760px){.tgt{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .tgt>div{background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:16px 18px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .tgt .k{font-size:13px;font-weight:700;color:#374151;letter-spacing:.04em;text-transform:uppercase}
+  .tgt .v{font-size:28px;font-weight:800;margin-top:6px} .tgt .s{font-size:14px;color:#4b5563;margin-top:4px;line-height:1.45}
+  .tgt .bar{height:12px;margin-top:10px} .tgt b{color:#111827}
 </style>
 </head>
 <body>
@@ -199,6 +205,7 @@
   </section>
 
   <main id="app" hidden>
+    <section class="tgt" id="tgt" hidden></section>
     <section class="hero">
       <div class="eyebrow" id="hBank">Home loan</div>
       <h1 id="hTitle">Home loan</h1>
@@ -454,6 +461,23 @@
     else { $("pBar").style.width = "0"; $("pL").textContent = "Add your first EMI date in Loan details"; $("pR").textContent = ""; }
 
     renderHouse(); renderBuilder(); renderPayers(); renderPays(); renderDisb(); renderLoanForm(); renderSim(base, emi, fromDate, inEmi ? bal : base, plan); renderSchedule(plan);
+    // ---- targets at the top ----
+    const loanFree = plan.rows.length ? fmtM(plan.rows[plan.rows.length - 1].date) : "";
+    const sanc = num(ln.sanctioned), repaidPct = sanc ? Math.min(100, prinPaid / sanc * 100) : 0;
+    const H = HSUM && HSUM.totalCost ? HSUM : null;
+    $("tgt").hidden = false;
+    $("tgt").innerHTML =
+      (H ? `<div><div class="k">🎯 House cost target</div><div class="v num">${inr(H.paid)} <span style="font-size:15px;color:#6b7280">of ${inr(H.totalCost)}</span></div>
+        <div class="bar"><i style="width:${Math.min(100, H.paid / H.totalCost * 100)}%"></i></div>
+        <div class="s">${(H.paid / H.totalCost * 100).toFixed(1)}% paid · <b>${inr(H.left)}</b> still to pay${H.cc ? ` · CC ${inr(H.cc)} kept aside` : ""}</div></div>
+      <div><div class="k">💪 Own funds still needed</div><div class="v num" style="color:var(--gold)">${inr(H.ownNeeded)}</div>
+        <div class="s">${inr(H.left)} left to pay − ${inr(H.loanLeft)} the bank will still release from the loan</div></div>` : "") +
+      `<div><div class="k">🏦 Loan payoff target</div><div class="v num" style="color:var(--blue)">${inr(bal)} <span style="font-size:15px;color:#6b7280">owed</span></div>
+        <div class="bar"><i style="width:${repaidPct}%"></i></div>
+        <div class="s">${inr(prinPaid)} of ${inr(sanc)} repaid (${repaidPct.toFixed(1)}%)${loanFree ? ` · loan-free by <b>${loanFree}</b>` : ""}</div></div>`;
+    // ---- summary for the Money tab on the same site (this browser only) ----
+    if (!VIEW && !ASK) try { localStorage.setItem("homeloan_summary", JSON.stringify({ at: Date.now(), bank: ln.bank || "", sanctioned: sanc, disbursed: dis, outstanding: bal, repaid: prinPaid,
+      loanFree, emi, emiStart: ln.emiStart || "", nextAmt: ndEmi ? emi : estInt, nextDate: iso(nd), nextIsEmi: !!ndEmi, house: H })); } catch(e){}
   }
 
   function payers(){ return (L.loan.payers || []).filter(p => p.name); }
@@ -567,6 +591,7 @@
 
 
   // ---------- house cost sheet & payment ledger ----------
+  var HSUM = null;
   function renderHouse(){
     const h = L.house || (L.house = { costs: [], ledger: [], due: [] });
     const sumG = g => h.costs.filter(c => c.group === g).reduce((a, c) => a + num(c.amount), 0);
@@ -590,6 +615,8 @@
       : `<tr><td class="empty">No payments yet.</td></tr>`;
     $("dueTbl").innerHTML = (h.due || []).length ? "<tbody>" + h.due.map(d => `<tr class="${d.total ? "tot" : ""}"><td>${esc(d.label)}</td><td class="num">${inr(d.amount)}</td></tr>`).join("") + "</tbody>" : `<tr><td class="empty">—</td></tr>`;
     const totalCost = A + B;
+    { const loanPaid = loan, sanc = num(L.loan.sanctioned), loanLeft = Math.max(0, sanc - loanPaid), paidAll = own + loan, left = Math.max(0, totalCost - paidAll);
+      HSUM = { totalCost, paid: paidAll, left, own, loan, loanLeft, ownNeeded: Math.max(0, left - loanLeft), cc: O }; }
     const notFlat = /GST|TDS|Registration|Stamp|Scanning|\bCC\b|Maintenance|Legal|Society|Club|Development|Share|Meter/i;
     const bld = paid.filter(x => x.src !== "loan" && !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
     const ownP = re => paid.filter(x => x.src === "own" && re.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
