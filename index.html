@@ -189,6 +189,7 @@
   body.ro .paybar .pbbtn{display:none}
   .bbysel{font:inherit;font-size:13px;padding:5px 6px;border-radius:8px;border:1px solid var(--line,#ccd);background:transparent;color:inherit;max-width:150px}
   .byro{display:none}body.ro .bbysel{display:none}body.ro .byro{display:block}
+  .whopaid .wp{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed rgba(127,140,170,.25);font-size:14px}.whopaid .wp.tot{border:0;font-weight:700}
 </style>
 </head>
 <body>
@@ -261,6 +262,7 @@
           <label>Description<input id="hDesc" maxlength="60" placeholder="e.g. 53% demand"></label>
           <label>Amount (₹)<input id="hAmt" inputmode="decimal"></label>
           <label>Paid from<select id="hSrc"><option value="own">Own funds</option><option value="loan">Home loan</option></select></label>
+          <label>Paid by<select id="hBy"></select></label>
           <label class="full"><span style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="hPend" style="width:auto"> Not paid yet (pending)</span></label>
           <div class="row-actions full" style="grid-column:1/-1"><button class="btn solid" id="hAdd">Add</button></div>
         </div>
@@ -665,6 +667,9 @@
       const already = led.some(x => !x.dem && !x.pending && (Math.abs(num(x.amount) - po) < 2 && po || Math.abs(num(x.amount) - pb) < 2 && pb));
       if (already) d.synced = true; else syncDemand(d); });
     return ch; }
+  document.addEventListener("change", e => { const sel = e.target.closest("[data-lby]"); if (!sel) return; const x = ((L.house || {}).ledger || []).find(y => y.id === sel.dataset.lby); if (!x) return;
+    x.by = sel.value; if (x.dem) { const d = (L.builder.demands || []).find(y => y.id === x.dem); if (d) { d.by = x.by; L.house.ledger.filter(y => y.dem === d.id && y.src === "own").forEach(y => y.by = x.by); } }
+    commit(x.by ? `Paid by <b>${esc(byLbl(x.by))}</b>.` : "Cleared who paid."); });
   document.addEventListener("change", e => { const sel = e.target.closest("[data-bby]"); if (!sel) return; const d = L.builder.demands.find(x => x.id === sel.dataset.bby); if (!d) return;
     d.by = sel.value; ((L.house || {}).ledger || []).filter(x => x.dem === d.id && x.src === "own").forEach(x => x.by = d.by);
     commit(d.by ? `Paid by <b>${esc(byLbl(d.by))}</b>.` : "Cleared who paid."); });
@@ -693,7 +698,7 @@
     const own = paid.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), loan = paid.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     const pOwn = pend.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), pLoan = pend.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     $("ledTbl").innerHTML = led.length ? `<thead><tr><th>Date</th><th>Description</th><th>From</th><th>Amount</th><th></th></tr></thead><tbody>` +
-      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}${x.dem ? ` <span style="font-size:11px;color:var(--muted)" title="Comes from the Builder demands table — change it there">🔗 from demand</span>` : ""}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span>${x.by ? `<div style="font-size:11px;color:var(--muted)">${esc(byLbl(x.by))}</div>` : ""}</td><td class="num">${inr(x.amount)}</td>
+      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}${x.dem ? ` <span style="font-size:11px;color:var(--muted)" title="Comes from the Builder demands table — change it there">🔗 from demand</span>` : ""}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span>${x.src === "own" && !isCC(x) ? `<div><select class="bbysel" data-lby="${x.id}" style="margin-top:4px;font-size:12px">${byOpts(x.by || "")}</select>${x.by ? `<div class="byro" style="font-size:11px;color:var(--muted)">${esc(byLbl(x.by))}</div>` : ""}</div>` : ""}</td><td class="num">${inr(x.amount)}</td>
         <td>${x.pending ? `<button class="x" data-hpaid="${x.id}" title="Mark paid">✓</button>` : ""}<button class="x" data-del="led:${x.id}">✕</button></td></tr>`).join("") +
       `</tbody><tfoot><tr class="tot"><td colspan="3">Paid · own ${inr(own)} + loan ${inr(loan)}</td><td class="num">${inr(own + loan)}</td><td></td></tr>` +
       (pend.length ? `<tr><td colspan="3" style="color:var(--rose)">Pending · own ${inr(pOwn)} + loan ${inr(pLoan)}</td><td class="num">${inr(pOwn + pLoan)}</td><td></td></tr>` : "") + "</tfoot>"
@@ -742,12 +747,18 @@
       <div><div class="k">From own funds · charges</div><div class="v num" style="color:var(--gold)">${inr(own - bld)}</div><div class="s">Taxes & charges only · flat is under Towards builder</div>${ownParts}</div>
       <div><div class="k">Towards builder</div><div class="v num" style="color:var(--mint)">${inr(bld)}</div><div class="s">${flatC ? (bld / flatC * 100).toFixed(1) + "% of flat cost · own funds, excl. loan" : "Own funds only · no loan, GST, TDS"}</div></div>
       <div><div class="k">From home loan</div><div class="v num" style="color:var(--blue)">${inr(loan)}</div><div class="s">${own + loan ? (loan / (own + loan) * 100).toFixed(1) : 0}% of paid · paid by bank</div>${loanParts}</div>
+      ${(() => { const m = { YDS: 0, DUS: 0, SDS: 0 }; let unset = 0;
+        paid.filter(x => x.src === "own" && !isCC(x)).forEach(x => { const ps = byLbl(x.by).match(/YDS|DUS|SDS/g); if (!ps) { unset += num(x.amount); return; } ps.forEach(c => m[c] += num(x.amount) / ps.length); });
+        return `<div class="whopaid"><div class="k">👤 Who paid how much · till date</div>${Object.entries(m).map(([c, v]) => `<div class="wp"><span>${c}</span><b class="num">${inr(v)}</b></div>`).join("")}
+          ${unset ? `<div class="wp" style="color:var(--muted)"><span>Not set yet</span><b class="num">${inr(unset)}</b></div><div class="s">Pick who paid (▾) on each “Own” row in the payments list below.</div>` : ""}
+          <div class="wp" style="color:var(--blue)"><span>Bank (home loan)</span><b class="num">${inr(loan)}</b></div>
+          <div class="wp tot"><span>Total paid</span><b class="num">${inr(own + loan)}</b></div><div class="s">Shared payments (e.g. YDS & DUS) are split equally. CC cash kept aside is not included.</div></div>`; })()}
       ${pend.length ? `<div><div class="k">Pending</div><div class="v num" style="color:var(--rose)">${inr(pOwn + pLoan)}</div><div class="s">own ${inr(pOwn)} · loan ${inr(pLoan)}</div></div>` : ""}`;
   }
-  $("hToggle").onclick = () => { $("hForm").hidden = !$("hForm").hidden; if (!$("hDate").value) $("hDate").value = today(); };
+  $("hToggle").onclick = () => { $("hBy").innerHTML = byOpts(""); $("hForm").hidden = !$("hForm").hidden; if (!$("hDate").value) $("hDate").value = today(); };
   $("hAdd").onclick = () => { const a = num($("hAmt").value); if (!a || !$("hDesc").value.trim()) { toast("Enter a description and an amount."); return; }
     L.house = L.house || { costs: [], ledger: [], due: [] };
-    L.house.ledger.push({ id: uid(), date: $("hPend").checked ? "" : $("hDate").value, desc: $("hDesc").value.trim(), amount: a, src: $("hSrc").value, pending: $("hPend").checked });
+    L.house.ledger.push({ id: uid(), date: $("hPend").checked ? "" : $("hDate").value, desc: $("hDesc").value.trim(), amount: a, src: $("hSrc").value, pending: $("hPend").checked, by: $("hSrc").value === "own" ? $("hBy").value : "" });
     ["hDesc", "hAmt"].forEach(id => $(id).value = ""); $("hPend").checked = false; $("hForm").hidden = true; commit("Added."); };
   document.addEventListener("click", e => { const b = e.target.closest("[data-hpaid]"); if (!b) return; const x = L.house.ledger.find(y => y.id === b.dataset.hpaid);
     if (x && x.dem) { const d = (L.builder.demands || []).find(y => y.id === x.dem);
