@@ -590,7 +590,9 @@
   function bShares(){ const b = L.builder || (L.builder = { value: 0, demands: [] }); const v = num(b.value), loan = num(b.loan || L.loan.sanctioned);
     const bank = v ? Math.min(1, loan / v) : 0; return { v, loan, bank, own: v ? 1 - bank : 0 }; }
   const BPAYERS = ["Yash", "Dewang", "Sudha", "Yash & Dewang", "Yash & Sudha", "Dewang & Sudha", "Yash, Dewang & Sudha"];
-  const byOpts = sel => `<option value=""${sel ? "" : " selected"}>—</option>` + BPAYERS.map(n => `<option${n === sel ? " selected" : ""}>${n}</option>`).join("");
+  const BCODE = { Yash: "YDS", Dewang: "DUS", Sudha: "SDS" };   // Yash Dewang Sheth · Dewang U. Sheth · Sudha D. Sheth initials
+  const byLbl = v => String(v || "").replace(/Yash|Dewang|Sudha/g, n => BCODE[n]);
+  const byOpts = sel => `<option value=""${sel ? "" : " selected"}>—</option>` + BPAYERS.map(n => `<option value="${n}"${n === sel ? " selected" : ""}>${byLbl(n)}${n.includes("&") || n.includes(",") ? "" : " (" + n + ")"}</option>`).join("");
   function demDue(){ const sh = bShares(); let own = 0, bank = 0;
     ((L.builder || {}).demands || []).forEach(d => { const a = num(d.amount) + num(d.gst), po = num(d.paidOwn), pb = num(d.paidBank), rest = a - po - pb; if (rest < 1) return;
       if (po && !pb) bank += rest; else if (pb && !po) own += rest; else { const o = Math.min(rest, Math.max(0, a * sh.own - po)); own += o; bank += rest - o; } });
@@ -612,12 +614,12 @@
       <div><div class="k">Bank · disbursed</div><div class="v num" style="color:var(--blue)">${inr(bankPaid)}</div><div class="s">of ${inr(bankTotal)} loan · ${inr(Math.max(0, bankTotal - bankPaid))} left</div><div class="bar"><i style="width:${bankTotal ? Math.min(100, bankPaid / bankTotal * 100) : 0}%;background:linear-gradient(90deg,#8fd0ff,#e3f4ff)"></i></div></div>
       <div><div class="k">Pending demands</div><div class="v num" style="color:var(--gold)">${inr(ownDue)} <span style="font-size:11px;color:var(--muted)">you</span></div><div class="s">${inr(bankDue)} from bank</div></div>
       <div class="bnote">Overall so far you've paid <b style="color:var(--gold)">${demTot ? (ownPaid / (ownPaid + bankPaid || 1) * 100).toFixed(1) : 0}%</b> and the bank <b style="color:var(--blue)">${demTot ? (bankPaid / (ownPaid + bankPaid || 1) * 100).toFixed(1) : 0}%</b> of what's been paid to the builder (target ${(sh.own * 100).toFixed(2)}% / ${(sh.bank * 100).toFixed(2)}%).</div>${(() => { const m = {}; ds.forEach(d => { if (num(d.paidOwn)) m[d.by || "Not set"] = (m[d.by || "Not set"] || 0) + num(d.paidOwn); });
-        const k = Object.keys(m); return k.length && !(k.length === 1 && k[0] === "Not set") ? `<div class="bnote">👤 Your part paid by: ${k.map(n => `<b>${esc(n)}</b> ${inr(m[n])}`).join(" · ")}</div>` : ""; })()}` : `<div class="empty" style="grid-column:1/-1">Add a builder demand to see how much you pay and how much the bank pays.</div>`;
+        const k = Object.keys(m); return k.length && !(k.length === 1 && k[0] === "Not set") ? `<div class="bnote">👤 Your part paid by: ${k.map(n => `<b>${esc(byLbl(n))}</b> ${inr(m[n])}`).join(" · ")}</div>` : ""; })()}` : `<div class="empty" style="grid-column:1/-1">Add a builder demand to see how much you pay and how much the bank pays.</div>`;
     $("bTbl").innerHTML = ds.length ? `<thead><tr><th>Date</th><th>Stage</th><th>Demand</th><th>You (${(sh.own * 100).toFixed(2)}%)</th><th>Bank (${(sh.bank * 100).toFixed(2)}%)</th><th>You paid</th><th>Paid by</th><th>Bank paid</th><th>Status</th><th></th></tr></thead><tbody>` +
       ds.map(d => { const a = num(d.amount) + num(d.gst), o = a * sh.own, k = a * sh.bank, po = num(d.paidOwn), pb = num(d.paidBank), done = po + pb >= a - 1;
         return `<tr><td>${fmtD(d.date)}</td><td style="text-align:left">${esc(d.stage || "")}${num(d.pct) ? ` <span style="color:var(--muted);font-size:11px">${num(d.pct)}%</span>` : ""}</td><td class="num">${inr(a)}${num(d.gst) ? `<div style="font-size:10.5px;color:var(--muted)">incl. GST ${inr(d.gst)}</div>` : ""}</td>
           <td class="num" style="color:var(--gold)">${inr(o)}</td><td class="num" style="color:var(--blue)">${inr(k)}</td>
-          <td><input class="payin" data-b="${d.id}:paidOwn" value="${po || ""}" placeholder="0" inputmode="decimal"></td><td><select class="bbysel" data-bby="${d.id}">${byOpts(d.by || "")}</select>${d.by ? `<div class="byro">${esc(d.by)}</div>` : ""}</td><td><input class="payin" data-b="${d.id}:paidBank" value="${pb || ""}" placeholder="0" inputmode="decimal"></td>
+          <td><input class="payin" data-b="${d.id}:paidOwn" value="${po || ""}" placeholder="0" inputmode="decimal"></td><td><select class="bbysel" data-bby="${d.id}">${byOpts(d.by || "")}</select>${d.by ? `<div class="byro">${esc(byLbl(d.by))}</div>` : ""}</td><td><input class="payin" data-b="${d.id}:paidBank" value="${pb || ""}" placeholder="0" inputmode="decimal"></td>
           <td><span class="st ${done ? "done" : po + pb ? "part" : "due"}">${done ? "Paid" : po + pb ? "Part paid" : "Due"}</span></td><td><button class="x" data-del="dem:${d.id}">✕</button></td></tr>`; }).join("") + "</tbody>"
       : "";
     bPreview();
@@ -665,7 +667,7 @@
     return ch; }
   document.addEventListener("change", e => { const sel = e.target.closest("[data-bby]"); if (!sel) return; const d = L.builder.demands.find(x => x.id === sel.dataset.bby); if (!d) return;
     d.by = sel.value; ((L.house || {}).ledger || []).filter(x => x.dem === d.id && x.src === "own").forEach(x => x.by = d.by);
-    commit(d.by ? `Paid by <b>${esc(d.by)}</b>.` : "Cleared who paid."); });
+    commit(d.by ? `Paid by <b>${esc(byLbl(d.by))}</b>.` : "Cleared who paid."); });
   document.addEventListener("change", e => { const i = e.target.closest(".payin"); if (!i) return; const [id, f] = i.dataset.b.split(":"); const d = L.builder.demands.find(x => x.id === id);
     if (d) { const old = num(d[f]); d[f] = num(i.value); if (d[f] && !old) d[f === "paidOwn" ? "ownDate" : "bankDate"] = today();
       if (!d.legacy) syncDemand(d); commit(`Updated — counted in <b>House cost & payments</b> too.`); } });
@@ -691,7 +693,7 @@
     const own = paid.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), loan = paid.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     const pOwn = pend.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), pLoan = pend.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     $("ledTbl").innerHTML = led.length ? `<thead><tr><th>Date</th><th>Description</th><th>From</th><th>Amount</th><th></th></tr></thead><tbody>` +
-      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}${x.dem ? ` <span style="font-size:11px;color:var(--muted)" title="Comes from the Builder demands table — change it there">🔗 from demand</span>` : ""}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span>${x.by ? `<div style="font-size:11px;color:var(--muted)">${esc(x.by)}</div>` : ""}</td><td class="num">${inr(x.amount)}</td>
+      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}${x.dem ? ` <span style="font-size:11px;color:var(--muted)" title="Comes from the Builder demands table — change it there">🔗 from demand</span>` : ""}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span>${x.by ? `<div style="font-size:11px;color:var(--muted)">${esc(byLbl(x.by))}</div>` : ""}</td><td class="num">${inr(x.amount)}</td>
         <td>${x.pending ? `<button class="x" data-hpaid="${x.id}" title="Mark paid">✓</button>` : ""}<button class="x" data-del="led:${x.id}">✕</button></td></tr>`).join("") +
       `</tbody><tfoot><tr class="tot"><td colspan="3">Paid · own ${inr(own)} + loan ${inr(loan)}</td><td class="num">${inr(own + loan)}</td><td></td></tr>` +
       (pend.length ? `<tr><td colspan="3" style="color:var(--rose)">Pending · own ${inr(pOwn)} + loan ${inr(pLoan)}</td><td class="num">${inr(pOwn + pLoan)}</td><td></td></tr>` : "") + "</tfoot>"
