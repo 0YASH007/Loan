@@ -444,7 +444,7 @@
   // ---------- render ----------
   function render(){ $("shareBtn").hidden = !L || !!VIEW || !!ASK;
     if (!L || pending) { $("app").hidden = true; $("setup").hidden = false;
-      if (pending && L) { $("blankBtn").textContent = pending.merge ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
+      if (pending && L) { $("blankBtn").textContent = pending.merge || pending.append ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
       return; }
     $("setup").hidden = true; $("app").hidden = false;
     if (migrateDemands()) { lsSave(); CLOUD.save(); }
@@ -788,6 +788,11 @@
     L = null; try { localStorage.removeItem(LS); } catch(e){} CLOUD.remove(); render(); };
   $("blankBtn").onclick = () => { L = BLANK(); editing = true; commit("Fill in your loan details to get started."); };
   $("importBtn").onclick = () => { if (!pending) return;
+    if (pending.append) { if (!L) { toast("Open your loan first, then tap the link again."); return; } let n = 0, skip = 0;
+      const same = (x, y) => x.date === y.date && Math.abs(num(x.amount) - num(y.amount)) < 1;
+      (pending.pays || []).forEach(p => { if (L.pays.some(x => same(x, p))) { skip++; return; } L.pays.push(Object.assign({ id: uid(), by: (payers()[0] || {}).name || "" }, p)); n++; });
+      (pending.disb || []).forEach(p => { if (L.disb.some(x => same(x, p))) { skip++; return; } L.disb.push(Object.assign({ id: uid() }, p)); n++; });
+      pending = null; commit(`Added <b>${n}</b> entr${n === 1 ? "y" : "ies"} from your bank statement${skip ? ` · ${skip} already there, skipped` : ""}.`); return; }
     if (pending.merge) { const add = Object.assign({}, pending); delete add.merge; L = Object.assign(L || BLANK(), add);
       (L.house && L.house.ledger || []).forEach(x => x.id = x.id || uid()); pending = null; commit(CLOUD.user ? "Added to your loan and saved to your account." : "Added on this device. Sign in to sync it."); return; }
     L = Object.assign(BLANK(), pending); (L.disb || []).forEach(d => d.id = d.id || uid()); (L.pays || []).forEach(p => p.id = p.id || uid());
@@ -933,7 +938,8 @@
     try { await navigator.clipboard.writeText(url); toast("Read-only link copied. Anyone with it can see these figures."); }
     catch(e){ prompt("Copy this read-only link:", url); } };
   if (pending) { $("importBtn").hidden = false;
-    if (pending.merge) { $("importBtn").textContent = "Add house cost sheet"; $("setupHint").innerHTML = "This private link <b>adds</b> your house cost sheet and payments to your loan. Nothing else changes."; }
+    if (pending.append) { $("importBtn").textContent = "Add these payments"; $("setupHint").innerHTML = "This private link <b>adds</b> " + ((pending.pays || []).length + (pending.disb || []).length) + " entries from your bank statement to your loan. Anything already there is skipped; nothing else changes."; }
+    else if (pending.merge) { $("importBtn").textContent = "Add house cost sheet"; $("setupHint").innerHTML = "This private link <b>adds</b> your house cost sheet and payments to your loan. Nothing else changes."; }
     else $("setupHint").innerHTML = L ? "You opened a setup link, but a loan already exists here. Loading it will <b>replace</b> the current one." : "Tap below to load the loan from your private setup link.";
     if (L) { $("setup").hidden = false; } }
   render();
