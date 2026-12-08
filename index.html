@@ -472,17 +472,20 @@
     // ---- targets at the top ----
     const loanFree = plan.rows.length ? fmtM(plan.rows[plan.rows.length - 1].date) : "";
     const sanc = num(ln.sanctioned), repaidPct = sanc ? Math.min(100, prinPaid / sanc * 100) : 0;
-    const H = HSUM && HSUM.totalCost ? HSUM : null;
+    const H = HSUM && HSUM.totalCost ? HSUM : null, DD = demDue();
     $("tgt").hidden = false;
     $("tgt").innerHTML =
       (H ? `<div><div class="k">🎯 House cost target</div><div class="v num">${inr(H.paid)} <span style="font-size:15px;color:#6b7280">of ${inr(H.totalCost)}</span></div>
         <div class="bar"><i style="width:${Math.min(100, H.paid / H.totalCost * 100)}%"></i></div>
-        <div class="s">${(H.paid / H.totalCost * 100).toFixed(1)}% paid · <b>${inr(H.left)}</b> still to pay${H.cc ? ` · CC ${inr(H.cc)} kept aside` : ""}</div></div>
+        <div class="s">${(H.paid / H.totalCost * 100).toFixed(1)}% paid · <b>${inr(H.left)}</b> still to pay${H.cc ? ` · CC ${inr(H.cc)} kept aside` : ""}</div>
+        ${DD.own + DD.bank ? `<div class="s">Builder demand pending now: <b>${inr(DD.own + DD.bank)}</b> (you ${inr(DD.own)} · bank ${inr(DD.bank)})</div>` : ""}</div>
       <div><div class="k">💪 Own funds still needed</div><div class="v num" style="color:var(--gold)">${inr(H.ownNeeded)}</div>
-        <div class="s">${inr(H.left)} left to pay − ${inr(H.loanLeft)} the bank will still release from the loan</div></div>` : "") +
+        <div class="s">${inr(H.left)} left to pay − ${inr(H.loanLeft)} the bank will still release from the loan</div>
+        <div class="s">${DD.own ? `Due now on builder demand: <b style="color:var(--gold)">${inr(DD.own)}</b>` : `✅ Your part of every builder demand so far is paid`} · rest is for future stages</div></div>` : "") +
       `<div><div class="k">🏦 Loan payoff target</div><div class="v num" style="color:var(--blue)">${inr(bal)} <span style="font-size:15px;color:#6b7280">owed</span></div>
         <div class="bar"><i style="width:${repaidPct}%"></i></div>
-        <div class="s">${inr(prinPaid)} of ${inr(sanc)} repaid (${repaidPct.toFixed(1)}%)${loanFree ? ` · loan-free by <b>${loanFree}</b>` : ""}</div></div>`;
+        <div class="s">${inr(prinPaid)} of ${inr(sanc)} repaid (${repaidPct.toFixed(1)}%)${loanFree ? ` · loan-free by <b>${loanFree}</b>` : ""}</div>
+        ${DD.bank ? `<div class="s">+ <b>${inr(DD.bank)}</b> the bank still has to release for the current demand — the amount owed goes up when it's paid</div>` : ""}</div>`;
     // ---- summary for the Money tab on the same site (this browser only) ----
     if (!VIEW && !ASK) try { localStorage.setItem("homeloan_summary", JSON.stringify({ at: Date.now(), bank: ln.bank || "", sanctioned: sanc, disbursed: dis, outstanding: bal, repaid: prinPaid,
       loanFree, emi, emiStart: ln.emiStart || "", nextAmt: ndEmi ? emi : estInt, nextDate: iso(nd), nextIsEmi: !!ndEmi, house: H })); } catch(e){}
@@ -510,7 +513,7 @@
   function renderDisb(){
     const rows = [...L.disb].sort((a, b) => a.date < b.date ? -1 : 1); let run = 0;
     $("disTbl").innerHTML = rows.length ? `<thead><tr><th>Date</th><th>Amount</th><th>Total</th><th>Note</th><th></th></tr></thead><tbody>` +
-      rows.map(d => { run += num(d.amount); return `<tr><td>${fmtD(d.date)}</td><td class="num">${inr(d.amount)}</td><td class="num">${inr(run)}</td><td class="note">${esc(d.note || "")}</td><td><button class="x" data-del="dis:${d.id}">✕</button></td></tr>`; }).join("") +
+      rows.map(d => { run += num(d.amount); return `<tr><td>${fmtD(d.date)}</td><td class="num">${inr(d.amount)}</td><td class="num">${inr(run)}</td><td class="note">${esc(d.note || "")}${d.dem ? " 🔗" : ""}</td><td><button class="x" data-del="dis:${d.id}">✕</button></td></tr>`; }).join("") +
       `</tbody><tfoot><tr><td>Still to come</td><td class="num">${inr(Math.max(0, L.loan.sanctioned - run))}</td><td></td><td class="note">of ${inr(L.loan.sanctioned)} sanctioned</td><td></td></tr></tfoot>`
       : `<tr><td class="empty">No disbursements yet.</td></tr>`;
   }
@@ -558,6 +561,10 @@
   // ---------- builder demands: split each demand between own contribution and the bank ----------
   function bShares(){ const b = L.builder || (L.builder = { value: 0, demands: [] }); const v = num(b.value), loan = num(b.loan || L.loan.sanctioned);
     const bank = v ? Math.min(1, loan / v) : 0; return { v, loan, bank, own: v ? 1 - bank : 0 }; }
+  function demDue(){ const sh = bShares(); let own = 0, bank = 0;
+    ((L.builder || {}).demands || []).forEach(d => { const a = num(d.amount) + num(d.gst), po = num(d.paidOwn), pb = num(d.paidBank), rest = a - po - pb; if (rest < 1) return;
+      if (po && !pb) bank += rest; else if (pb && !po) own += rest; else { const o = Math.min(rest, Math.max(0, a * sh.own - po)); own += o; bank += rest - o; } });
+    return { own, bank }; }
   function renderBuilder(){
     const b = L.builder || (L.builder = { value: 0, demands: [] }), sh = bShares();
     if (document.activeElement !== $("bVal")) $("bVal").value = b.value || ""; if (document.activeElement !== $("bLoan")) $("bLoan").value = b.loan || L.loan.sanctioned || "";
@@ -605,6 +612,8 @@
       if (flat) h.ledger.push({ id: uid(), dem: d.id, date: pending ? "" : date, desc: `Builder demand · ${nm}`, amount: flat, src, pending });
       if (gst) h.ledger.push({ id: uid(), dem: d.id, date: pending ? "" : date, desc: `GST · builder demand ${nm}`, amount: gst, src, pending }); };
     put(po, "own", false, d.ownDate || d.date); put(pb, "loan", false, d.bankDate || d.date);
+    L.disb = (L.disb || []).filter(x => x.dem !== d.id);
+    if (pb >= 1 && !(L.disb || []).some(x => !x.dem && Math.abs(num(x.amount) - pb) < 2)) L.disb.push({ id: uid(), dem: d.id, date: d.bankDate || d.date, amount: Math.round(pb), note: `Builder demand · ${nm}` });
     if (po + pb > 0) { const rest = Math.max(0, a - po - pb), ownRem = pb === 0 ? 0 : po === 0 ? rest : Math.min(rest, Math.max(0, a * sh.own - po)); // you paid your part → the rest is the bank's
       put(ownRem, "own", true); put(rest - ownRem, "loan", true); }
     d.synced = true; }
@@ -708,7 +717,7 @@
   };
   document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return;
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "✕"; }, 3000); return; }
-    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") { L.builder.demands = L.builder.demands.filter(d => d.id !== id); if (L.house) L.house.ledger = L.house.ledger.filter(x => x.dem !== id); } else if (k === "led") L.house.ledger = L.house.ledger.filter(d => d.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
+    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") { L.builder.demands = L.builder.demands.filter(d => d.id !== id); if (L.house) L.house.ledger = L.house.ledger.filter(x => x.dem !== id); L.disb = L.disb.filter(x => x.dem !== id); } else if (k === "led") L.house.ledger = L.house.ledger.filter(d => d.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
   document.addEventListener("change", e => { const s = e.target.closest(".bysel"); if (!s) return; const p = L.pays.find(x => x.id === s.dataset.id); if (p) { p.by = s.value; commit("Updated who paid."); } });
   $("dToggle").onclick = () => { $("dForm").hidden = !$("dForm").hidden; if (!$("dDate").value) $("dDate").value = today(); };
   $("dAdd").onclick = () => { const a = num($("dAmt").value), d = $("dDate").value; if (!a || !d) { toast("Enter a date and an amount."); return; }
