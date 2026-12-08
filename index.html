@@ -111,7 +111,7 @@
 
   .hsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
   .hsum>div{padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
-  body.ro #gSign,body.ro #gOut,body.ro #shareBtn,body.ro #addPayCard,body.ro .x,body.ro .bysel,body.ro #hToggle,body.ro #hForm,body.ro #bToggle,body.ro #bForm,body.ro #dToggle,body.ro #dForm,body.ro #lEdit,body.ro #lActs,body.ro #resetBtn,body.ro #setup{display:none!important}
+  body.ro #gSign,body.ro #gOut,body.ro #shareBtn,body.ro #addPayCard,body.ro .x,body.ro .bysel,body.ro #hToggle,body.ro #hForm,body.ro #bToggle,body.ro #bForm,body.ro #dToggle,body.ro #dForm,body.ro #lEdit,body.ro #rToggle,body.ro #rForm,body.ro #lActs,body.ro #resetBtn,body.ro #setup{display:none!important}
   .robar{margin:10px 0 0;padding:10px 14px;border-radius:14px;background:rgba(95,224,192,.08);border:1px solid rgba(95,224,192,.3);font-size:13px;color:var(--muted)} .robar b{color:var(--mint)}
   body.ro #accBtn{display:none!important}
   .modal{position:fixed;inset:0;z-index:60;background:rgba(3,10,14,.72);display:grid;place-items:center;padding:16px}
@@ -328,7 +328,7 @@
           <label class="full">Lender<input id="lBank"></label>
           <label class="full">Property / label<input id="lProp"></label>
           <label>Sanctioned (₹)<input id="lSanc" inputmode="decimal"></label>
-          <label>Interest rate (% p.a.)<input id="lRate" inputmode="decimal"></label>
+          <label>Starting interest rate (% p.a.)<input id="lRate" inputmode="decimal"></label>
           <label>EMI amount (₹)<input id="lEmi" inputmode="decimal"></label>
           <label>Number of EMIs<input id="lTen" inputmode="numeric"></label>
           <label>First EMI date<input type="date" id="lStart"></label>
@@ -338,6 +338,15 @@
           <label class="full">Payers & share % (e.g. Person A 50, Person B 50)<input id="lSplit"></label>
         </div>
         <div class="row-actions" id="lActs" hidden><button class="btn solid" id="lSave">Save</button><button class="btn" id="lCancel">Cancel</button></div>
+        <h2 style="margin-top:18px">📈 Interest rate changes <button class="btn" id="rToggle">+ Add change</button></h2>
+        <div class="form" id="rForm" hidden>
+          <label>Effective from<input type="date" id="rFrom"></label>
+          <label>New rate (% p.a.)<input id="rRate" inputmode="decimal"></label>
+          <label>New EMI (₹, if the bank changed it)<input id="rEmi" inputmode="decimal" placeholder="leave blank if same"></label>
+          <label>Note<input id="rNote" maxlength="60" placeholder="e.g. RBI repo +0.50%"></label>
+          <div class="row-actions full" style="grid-column:1/-1"><button class="btn solid" id="rAdd">Save rate change</button><span id="rHint" style="font-size:12px;color:var(--muted);align-self:center"></span></div>
+        </div>
+        <div class="tw"><table class="tbl" id="rTbl"></table></div>
       </div>
 
       <div class="card span2">
@@ -400,7 +409,10 @@
   try { const m = location.hash.match(/^#import=(.+)$/); if (m) { pending = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); history.replaceState(null, "", location.pathname); } } catch(e){ pending = null; }
 
   // ---------- maths ----------
-  const mRate = () => L.loan.rate / 1200;
+  // rate history: L.loan.rate = starting rate; L.loan.rates = [{ id, from: "YYYY-MM-DD", rate, note }] changes (repo hikes/cuts)
+  const rateOn = ds => { let r = num(L.loan.rate); [...(L.loan.rates || [])].sort((a, b) => a.from < b.from ? -1 : 1).forEach(x => { if (x.from <= ds) r = num(x.rate); }); return r; };
+  const curRate = () => rateOn(today());
+  const mRate = ds => rateOn(ds || today()) / 1200;
   const disbursed = () => L.disb.reduce((a, d) => a + num(d.amount), 0);
   function principalPaid(){   // balance from disbursements, prepayments and EMIs; a bank-statement figure overrides everything up to its date
     const ev = [...L.disb.map(d => ({ d: d.date, t: "D", a: num(d.amount) })), ...L.pays.map(p => ({ d: p.date, t: p.type, a: num(p.amount) }))].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t === "D" ? -1 : 1));
@@ -410,13 +422,13 @@
     for (const e of ev) { if (from && e.d <= from) continue;
       if (e.t === "D") bal += e.a;
       else if (e.t === "prepay") { bal -= e.a; paid += e.a; }
-      else if (e.t === "emi") { const p = Math.max(0, e.a - bal * mRate()); bal -= p; paid += p; } }
+      else if (e.t === "emi") { const p = Math.max(0, e.a - bal * mRate(e.d)); bal -= p; paid += p; } }
     return { bal: Math.max(0, bal), paid };
   }
   function amort(bal, emi, startDate, extraMonthly = 0, maxN = 600){
-    const r = mRate(), rows = []; let d = new Date(startDate), n = 0, interest = 0;
-    if (!(emi > bal * r)) return { rows, months: Infinity, interest: Infinity };
-    while (bal > 0.5 && n < maxN) { const i = bal * r; let p = Math.min(bal, emi + extraMonthly - i); bal -= p; interest += i;
+    const rows = []; let d = new Date(startDate), n = 0, interest = 0;
+    if (!(emi > bal * mRate(iso(d)))) return { rows, months: Infinity, interest: Infinity };
+    while (bal > 0.5 && n < maxN) { const r = mRate(iso(d)); if (!(emi + extraMonthly > bal * r)) return { rows, months: Infinity, interest: Infinity }; const i = bal * r; let p = Math.min(bal, emi + extraMonthly - i); bal -= p; interest += i;
       rows.push({ n: ++n, date: new Date(d), emi: p + i, i, p, bal }); d.setMonth(d.getMonth() + 1); }
     return { rows, months: n, interest };
   }
@@ -440,14 +452,15 @@
     const start = ln.emiStart ? D(ln.emiStart) : null, inEmi = start && D(today()) >= start;
     const emi = ln.emi || (ln.sanctioned && ln.tenure ? emiFor(ln.sanctioned, ln.tenure) : 0);
     $("bTitle").textContent = ln.prop || "EMI Tracker"; document.title = (ln.prop || "Home loan") + " · EMI";
-    $("hBank").textContent = (ln.bank || "Home loan") + (ln.rate ? " · " + ln.rate + "% p.a." : "");
+    { const cr = curRate(), ch = (ln.rates || []).filter(x => x.from <= today()).sort((a, b) => a.from < b.from ? 1 : -1)[0], nx = (ln.rates || []).filter(x => x.from > today()).sort((a, b) => a.from < b.from ? -1 : 1)[0];
+      $("hBank").textContent = (ln.bank || "Home loan") + (cr ? " · " + cr + "% p.a." : "") + (ch ? ` (was ${rateOn(iso(new Date(D(ch.from) - 864e5)))}% till ${fmtD(iso(new Date(D(ch.from) - 864e5)))})` : "") + (nx ? ` · ${nx.rate}% from ${fmtD(nx.from)}` : ""); }
     $("hTitle").textContent = ln.prop || "Home loan";
     $("hSub").textContent = `Sanctioned ${inr(ln.sanctioned)} · disbursed ${inr(dis)} (${ln.sanctioned ? (dis / ln.sanctioned * 100).toFixed(0) : 0}%)` + (emi ? ` · EMI ${inr(emi, 2)} × ${ln.tenure}` : "");
     $("kOut").textContent = inr(bal, bal % 1 ? 2 : 0);
     $("kOutS").textContent = (ln.bankOut && ln.bankAsOf ? `per bank on ${fmtD(ln.bankAsOf)} · ` : "") + (prinPaid ? `${inr(prinPaid)} principal repaid` : "nothing repaid yet");
     const nd = nextDue(), ndEmi = start && nd >= start;
     const days = Math.round((nd - new Date(nd.getFullYear(), nd.getMonth() - 1, nd.getDate())) / 864e5);
-    const estInt = bal * ln.rate / 100 * days / 365;
+    const estInt = bal * rateOn(iso(nd)) / 100 * days / 365;
     $("kNext").textContent = ndEmi ? inr(emi, 2) : "≈ " + inr(estInt);
     { const dd = Math.round((nd - D(today())) / 864e5), lab = ndEmi ? "EMI" : "Pre-EMI interest", amt = ndEmi ? emi : estInt;
       const last = [...L.pays].sort((a, b) => a.date < b.date ? 1 : -1)[0];
@@ -465,7 +478,7 @@
     if (plan.rows.length) { const last = plan.rows[plan.rows.length - 1].date;
       $("kEnd").textContent = fmtM(last);
       const over = ln.tenure && plan.months > ln.tenure + 1 ? plan.months - ln.tenure : 0;
-      $("kEndS").innerHTML = `${plan.months} EMIs · ≈ ${inr(plan.interest)} interest ahead` + (over ? `<br><span style="color:var(--gold)">⚠ ${over} more than the ${ln.tenure} planned at ${ln.rate}% — keeping ${ln.tenure} needs ≈ ${inr(emiFor(Math.max(bal, (ln.sanctioned || 0) - prinPaid), ln.tenure))} EMI</span>` : ""); }
+      $("kEndS").innerHTML = `${plan.months} EMIs · ≈ ${inr(plan.interest)} interest ahead` + (over ? `<br><span style="color:var(--gold)">⚠ ${over} more than the ${ln.tenure} planned at ${curRate()}% — keeping ${ln.tenure} needs ≈ ${inr(emiFor(Math.max(bal, (ln.sanctioned || 0) - prinPaid), ln.tenure))} EMI</span>` : ""); }
     else { $("kEnd").textContent = "—"; $("kEndS").textContent = "add EMI & first EMI date"; }
     // phase bar
     if (start && !inEmi) { const first = L.disb.length ? D(L.disb.map(d => d.date).sort()[0]) : D(today());
@@ -531,6 +544,10 @@
     const ln = L.loan, set = (id, v) => { if (!editing) $(id).value = v ?? ""; };
     set("lBank", ln.bank); set("lProp", ln.prop); set("lSanc", ln.sanctioned || ""); set("lRate", ln.rate || ""); set("lEmi", ln.emi || ""); set("lTen", ln.tenure || "");
     set("lStart", ln.emiStart); set("lBankOut", ln.bankOut || ""); set("lBankAsOf", ln.bankAsOf || ""); set("lDue", ln.dueDay || 10); set("lSplit", (ln.payers || []).map(p => `${p.name} ${p.pct}`).join(", "));
+    const rs = [...(ln.rates || [])].sort((a, b) => a.from < b.from ? -1 : 1);
+    $("rTbl").innerHTML = `<thead><tr><th>From</th><th>Rate</th><th>Change</th><th>Note</th><th></th></tr></thead><tbody><tr><td>Start</td><td class="num">${num(ln.rate)}%</td><td></td><td class="note">Rate at sanction</td><td></td></tr>` +
+      rs.map((x, i) => { const prev = i ? num(rs[i - 1].rate) : num(ln.rate), dlt = num(x.rate) - prev, fut = x.from > today();
+        return `<tr><td>${fmtD(x.from)}${fut ? ' <span style="font-size:11px;color:var(--muted)">(upcoming)</span>' : ""}</td><td class="num"><b>${num(x.rate)}%</b></td><td class="num" style="color:${dlt > 0 ? "var(--rose)" : "var(--mint)"}">${dlt > 0 ? "+" : ""}${dlt.toFixed(2)}%</td><td class="note">${esc(x.note || "")}${x.emi ? ` · EMI → ${inr(x.emi, 2)}` : ""}</td><td><button class="x" data-del="rate:${x.id}">✕</button></td></tr>`; }).join("") + "</tbody>";
     $("lForm").querySelectorAll("input").forEach(i => i.disabled = !editing); $("lActs").hidden = !editing; $("lEdit").hidden = editing;
   }
   function renderSim(base, emi, fromDate, startBal, plan){
@@ -743,17 +760,26 @@
   };
   document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return;
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "✕"; }, 3000); return; }
-    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") { L.builder.demands = L.builder.demands.filter(d => d.id !== id); if (L.house) L.house.ledger = L.house.ledger.filter(x => x.dem !== id); L.disb = L.disb.filter(x => x.dem !== id); } else if (k === "led") L.house.ledger = L.house.ledger.filter(d => d.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
+    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") { L.builder.demands = L.builder.demands.filter(d => d.id !== id); if (L.house) L.house.ledger = L.house.ledger.filter(x => x.dem !== id); L.disb = L.disb.filter(x => x.dem !== id); } else if (k === "led") L.house.ledger = L.house.ledger.filter(d => d.id !== id); else if (k === "rate") L.loan.rates = (L.loan.rates || []).filter(x => x.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
   document.addEventListener("change", e => { const s = e.target.closest(".bysel"); if (!s) return; const p = L.pays.find(x => x.id === s.dataset.id); if (p) { p.by = s.value; commit("Updated who paid."); } });
   $("dToggle").onclick = () => { $("dForm").hidden = !$("dForm").hidden; if (!$("dDate").value) $("dDate").value = today(); };
   $("dAdd").onclick = () => { const a = num($("dAmt").value), d = $("dDate").value; if (!a || !d) { toast("Enter a date and an amount."); return; }
     L.disb.push({ id: uid(), date: d, amount: a, note: $("dNote").value.trim() }); $("dAmt").value = ""; $("dNote").value = ""; $("dForm").hidden = true; commit(`Disbursement of <b>${inr(a)}</b> added.`); };
   $("lEdit").onclick = () => { editing = true; renderLoanForm(); };
+  $("rToggle").onclick = () => { $("rForm").hidden = !$("rForm").hidden; if (!$("rFrom").value) $("rFrom").value = today(); if (!$("rRate").value) $("rRate").value = +(curRate() + 0.5).toFixed(2); if (!$("rNote").value) $("rNote").value = "RBI repo +0.50% (Dec 2026)"; rPrev(); };
+  function rPrev(){ const nr = num($("rRate").value), P = principalPaid().bal || num(L.loan.sanctioned), cr = curRate(); if (!nr || !P) { $("rHint").textContent = ""; return; }
+    const m = (r, b) => b * r / 1200, emi = L.loan.emi || emiFor(num(L.loan.sanctioned), L.loan.tenure);
+    $("rHint").innerHTML = `Interest on ${inr(P)}: ${inr(m(cr, P))} → <b>${inr(m(nr, P))}</b>/month (${nr > cr ? "+" : ""}${inr(m(nr, P) - m(cr, P))})`; }
+  ["rRate"].forEach(id => $(id).addEventListener("input", rPrev));
+  $("rAdd").onclick = () => { const r = num($("rRate").value), f = $("rFrom").value; if (!r || !f) { toast("Enter the date and the new rate."); return; }
+    const e = num($("rEmi").value); L.loan.rates = (L.loan.rates || []).filter(x => x.from !== f);
+    L.loan.rates.push({ id: uid(), from: f, rate: r, note: $("rNote").value.trim(), emi: e || 0 }); if (e) L.loan.emi = e;
+    ["rRate", "rEmi", "rNote"].forEach(id => $(id).value = ""); $("rForm").hidden = true; commit(`Rate <b>${r}%</b> from ${fmtD(f)} saved${e ? ` · EMI now ${inr(e, 2)}` : ""}.`); };
   $("lCancel").onclick = () => { editing = false; renderLoanForm(); };
   $("lSave").onclick = () => {
     const payers = $("lSplit").value.split(",").map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(.*?)[\s:]+(\d+(?:\.\d+)?)%?$/); return m ? { name: m[1].trim(), pct: +m[2] } : { name: s, pct: 0 }; });
     L.loan = { bank: $("lBank").value.trim(), prop: $("lProp").value.trim(), sanctioned: num($("lSanc").value), rate: num($("lRate").value), emi: num($("lEmi").value),
-      tenure: Math.round(num($("lTen").value)), emiStart: $("lStart").value, bankOut: num($("lBankOut").value) || 0, bankAsOf: $("lBankAsOf").value, dueDay: Math.min(28, Math.max(1, Math.round(num($("lDue").value) || 10))), payers: payers.length ? payers : [{ name: "Me", pct: 100 }] };
+      tenure: Math.round(num($("lTen").value)), emiStart: $("lStart").value, bankOut: num($("lBankOut").value) || 0, bankAsOf: $("lBankAsOf").value, dueDay: Math.min(28, Math.max(1, Math.round(num($("lDue").value) || 10))), payers: payers.length ? payers : [{ name: "Me", pct: 100 }], rates: L.loan.rates || [] };
     editing = false; commit("Loan details saved.");
   };
   ["sOnce", "sMonthly"].forEach(id => $(id).addEventListener("input", () => render()));
