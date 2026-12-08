@@ -534,9 +534,10 @@
     ["Yash", "Dewang"].forEach(n => { if (!l.some(p => p.name === n)) l.push({ name: n, pct: null }); }); return l; }
   const pLbl = n => n + ({ Yash: " (YDS)", Dewang: " (DUS)", Sudha: " (SDS)" }[n] || "");
   function renderPayers(){
-    const sel = $("pBy"), cur = sel.value; sel.innerHTML = payers().map(p => `<option value="${esc(p.name)}">${esc(pLbl(p.name))}</option>`).join("") + `<option value="">Shared / other</option>`; if (cur) sel.value = cur;
+    const sel = $("pBy"), cur = sel.value; sel.innerHTML = payers().map(p => `<option value="${esc(p.name)}">${esc(pLbl(p.name))}</option>`).join("") + `<option value="Yash & Dewang">Yash & Dewang (YDS & DUS)</option><option value="">Shared / other</option>`; if (cur) sel.value = cur;
     const tot = L.pays.reduce((a, p) => a + num(p.amount), 0);
-    const by = {}; L.pays.forEach(p => { const k = pName(p.by) || "Shared / other"; by[k] = (by[k] || 0) + num(p.amount); });
+    const by = {}; L.pays.forEach(p => { const k = pName(p.by) || "Shared / other";
+      if (k === "Yash & Dewang") { by.Yash = (by.Yash || 0) + num(p.amount) / 2; by.Dewang = (by.Dewang || 0) + num(p.amount) / 2; } else by[k] = (by[k] || 0) + num(p.amount); });
     $("split").innerHTML = payers().concat(by["Shared / other"] ? [{ name: "Shared / other", pct: null }] : []).map(p => {
       const a = by[p.name] || 0, due = p.pct != null ? tot * p.pct / 100 : null;
       return `<div><div class="who">${esc(pLbl(p.name))}${p.pct != null ? ` · ${p.pct}%` : ""}</div><div class="amt num">${inr(a)}</div>
@@ -548,7 +549,7 @@
     const rows = [...L.pays].sort((a, b) => a.date < b.date ? 1 : -1);
     $("payCount").textContent = rows.length ? rows.length + " entries" : "";
     $("payTbl").innerHTML = rows.length ? `<thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Paid by</th><th>Note</th><th></th></tr></thead><tbody>` +
-      rows.map(p => `<tr><td>${fmtD(p.date)}</td><td><span class="tag t-${p.type}">${{ interest: "Interest", emi: "EMI", prepay: "Prepayment" }[p.type]}</span></td><td class="num">${inr(p.amount, num(p.amount) % 1 ? 2 : 0)}</td><td><select class="bysel" data-id="${p.id}">${payers().map(x => `<option value="${esc(x.name)}"${x.name === pName(p.by) ? " selected" : ""}>${esc(pLbl(x.name))}</option>`).join("")}<option value=""${p.by ? "" : " selected"}>—</option></select></td><td class="note">${esc(p.note || "")}</td><td><button class="x" data-del="pay:${p.id}">✕</button></td></tr>`).join("") + "</tbody>"
+      rows.map(p => `<tr><td>${fmtD(p.date)}</td><td><span class="tag t-${p.type}">${{ interest: "Interest", emi: "EMI", prepay: "Prepayment" }[p.type]}</span></td><td class="num">${inr(p.amount, num(p.amount) % 1 ? 2 : 0)}</td><td><select class="bysel" data-id="${p.id}">${payers().map(x => `<option value="${esc(x.name)}"${x.name === pName(p.by) ? " selected" : ""}>${esc(pLbl(x.name))}</option>`).join("")}<option value="Yash & Dewang"${p.by === "Yash & Dewang" ? " selected" : ""}>Yash & Dewang</option><option value=""${p.by ? "" : " selected"}>—</option></select></td><td class="note">${esc(p.note || "")}</td><td><button class="x" data-del="pay:${p.id}">✕</button></td></tr>`).join("") + "</tbody>"
       : `<tr><td class="empty">No payments yet.</td></tr>`;
   }
   function renderDisb(){
