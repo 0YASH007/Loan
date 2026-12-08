@@ -619,8 +619,15 @@
     d.synced = true; }
   // one-time: link demand payments typed before this feature, unless that payment is already in the ledger by hand
   function migrateDemands(){ if (!L || !L.builder || !L.builder.demands) return false; let ch = false; const led = (L.house && L.house.ledger) || [];
-    L.builder.demands.forEach(d => { if (d.synced) return; const po = num(d.paidOwn), pb = num(d.paidBank);
+    // fix (v2): older, fully paid demands were already in the payments list by hand — remove the copies the first version added
+    if (!L.builder.mig2) { L.builder.mig2 = true; ch = true;
+      L.builder.demands.forEach(d => { const a = num(d.amount) + num(d.gst), po = num(d.paidOwn), pb = num(d.paidBank);
+        const old = !d.ownDate && !d.bankDate && po + pb >= a - 1;
+        if (old) { d.synced = true; d.legacy = true; if (L.house) L.house.ledger = L.house.ledger.filter(x => x.dem !== d.id); L.disb = (L.disb || []).filter(x => x.dem !== d.id); } });
+      return true; }
+    L.builder.demands.forEach(d => { if (d.synced || d.legacy) return; const po = num(d.paidOwn), pb = num(d.paidBank);
       if (!(po + pb)) return; ch = true;
+      if (!d.ownDate && !d.bankDate && po + pb >= num(d.amount) + num(d.gst) - 1) { d.synced = true; d.legacy = true; return; }
       const already = led.some(x => !x.dem && !x.pending && (Math.abs(num(x.amount) - po) < 2 && po || Math.abs(num(x.amount) - pb) < 2 && pb));
       if (already) d.synced = true; else syncDemand(d); });
     return ch; }
