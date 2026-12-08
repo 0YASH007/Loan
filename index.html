@@ -193,10 +193,10 @@
   /* phones: one KPI per row, numbers never cut off */
   @media(max-width:600px){
     .kpis{grid-template-columns:1fr!important;gap:10px}
-    .kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline;padding:12px 14px}
-    .kpi .k{grid-column:1;letter-spacing:.06em!important;font-size:12px!important}
-    .kpi .v{grid-column:2;grid-row:1 / span 2;font-size:22px!important;margin:0;text-align:right;white-space:nowrap}
-    .kpi .s{grid-column:1 / -1;font-size:13px!important}
+    .kpi{display:block;padding:12px 14px}
+    .kpi .k{letter-spacing:.06em!important;font-size:12px!important}
+    .kpi .v{font-size:24px!important;margin:4px 0 2px;line-height:1.15}
+    .kpi .s{font-size:13px!important}
     .kpi .s span[style*="gold"]{display:block;margin-top:4px}
     .paybar .pbbtn{width:100%}.paybar .btn{flex:1 1 auto}
   }
