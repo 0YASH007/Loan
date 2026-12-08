@@ -431,6 +431,7 @@
       if (pending && L) { $("blankBtn").textContent = pending.merge ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
       return; }
     $("setup").hidden = true; $("app").hidden = false;
+    if (migrateDemands()) { lsSave(); CLOUD.save(); }
     const ln = L.loan, { bal, paid: prinPaid } = principalPaid(), dis = disbursed();
     const start = ln.emiStart ? D(ln.emiStart) : null, inEmi = start && D(today()) >= start;
     const emi = ln.emi || (ln.sanctioned && ln.tenure ? emiFor(ln.sanctioned, ln.tenure) : 0);
@@ -564,7 +565,8 @@
     const ds = [...b.demands].sort((x, y) => x.date < y.date ? -1 : 1);
     let demTot = 0, ownDue = 0, bankDue = 0, ownPaid = 0, bankPaid = 0;
     ds.forEach(d => { const a = num(d.amount) + num(d.gst), po = num(d.paidOwn), pb = num(d.paidBank); demTot += a; ownPaid += po; bankPaid += pb;
-      if (po + pb < a - 1) { ownDue += Math.max(0, a * sh.own - po); bankDue += Math.max(0, a * sh.bank - pb); } });
+      if (po + pb < a - 1) { const rest = a - po - pb;
+        if (po && !pb) bankDue += rest; else if (pb && !po) ownDue += rest; else { const o = Math.min(rest, Math.max(0, a * sh.own - po)); ownDue += o; bankDue += rest - o; } } });
     const pctDem = sh.v ? ds.reduce((a, d) => a + (num(d.pct) || num(d.amount) / sh.v * 100), 0) : 0;
     const ownTotal = sh.v * sh.own, bankTotal = sh.loan;
     $("bSum").innerHTML = ds.length ? `
@@ -594,7 +596,28 @@
     ["bStage", "bPct", "bAmt", "bGst"].forEach(id => $(id).value = ""); $("bForm").hidden = true;
     commit(`Demand added: you pay <b>${inr((a) * sh.own)}</b>, bank pays <b>${inr(a * sh.bank)}</b>.`); };
   ["bVal", "bLoan"].forEach(id => $(id).addEventListener("change", () => { L.builder[id === "bVal" ? "value" : "loan"] = num($(id).value); commit(); }));
-  document.addEventListener("change", e => { const i = e.target.closest(".payin"); if (!i) return; const [id, f] = i.dataset.b.split(":"); const d = L.builder.demands.find(x => x.id === id); if (d) { d[f] = num(i.value); commit("Updated."); } });
+  // Builder-demand payments flow into House cost & payments (ledger), so "Paid so far", "Towards builder", "From home loan" etc. include them.
+  // Each linked ledger row carries dem: <demand id>. GST in a demand is split out proportionally so it lands under "GST 5%".
+  function syncDemand(d){ const h = L.house || (L.house = { costs: [], ledger: [], due: [] }), sh = bShares();
+    h.ledger = h.ledger.filter(x => x.dem !== d.id);
+    const a = num(d.amount) + num(d.gst), g = a ? num(d.gst) / a : 0, po = num(d.paidOwn), pb = num(d.paidBank), nm = d.stage || fmtD(d.date);
+    const put = (amt, src, pending, date) => { if (amt < 1) return; const gst = Math.round(amt * g), flat = Math.round(amt) - gst;
+      if (flat) h.ledger.push({ id: uid(), dem: d.id, date: pending ? "" : date, desc: `Builder demand · ${nm}`, amount: flat, src, pending });
+      if (gst) h.ledger.push({ id: uid(), dem: d.id, date: pending ? "" : date, desc: `GST · builder demand ${nm}`, amount: gst, src, pending }); };
+    put(po, "own", false, d.ownDate || d.date); put(pb, "loan", false, d.bankDate || d.date);
+    if (po + pb > 0) { const rest = Math.max(0, a - po - pb), ownRem = pb === 0 ? 0 : po === 0 ? rest : Math.min(rest, Math.max(0, a * sh.own - po)); // you paid your part → the rest is the bank's
+      put(ownRem, "own", true); put(rest - ownRem, "loan", true); }
+    d.synced = true; }
+  // one-time: link demand payments typed before this feature, unless that payment is already in the ledger by hand
+  function migrateDemands(){ if (!L || !L.builder || !L.builder.demands) return false; let ch = false; const led = (L.house && L.house.ledger) || [];
+    L.builder.demands.forEach(d => { if (d.synced) return; const po = num(d.paidOwn), pb = num(d.paidBank);
+      if (!(po + pb)) return; ch = true;
+      const already = led.some(x => !x.dem && !x.pending && (Math.abs(num(x.amount) - po) < 2 && po || Math.abs(num(x.amount) - pb) < 2 && pb));
+      if (already) d.synced = true; else syncDemand(d); });
+    return ch; }
+  document.addEventListener("change", e => { const i = e.target.closest(".payin"); if (!i) return; const [id, f] = i.dataset.b.split(":"); const d = L.builder.demands.find(x => x.id === id);
+    if (d) { const old = num(d[f]); d[f] = num(i.value); if (d[f] && !old) d[f === "paidOwn" ? "ownDate" : "bankDate"] = today();
+      syncDemand(d); commit(`Updated — counted in <b>House cost & payments</b> too.`); } });
 
 
   // ---------- house cost sheet & payment ledger ----------
@@ -615,7 +638,7 @@
     const own = paid.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), loan = paid.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     const pOwn = pend.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), pLoan = pend.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     $("ledTbl").innerHTML = led.length ? `<thead><tr><th>Date</th><th>Description</th><th>From</th><th>Amount</th><th></th></tr></thead><tbody>` +
-      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span></td><td class="num">${inr(x.amount)}</td>
+      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}${x.dem ? ` <span style="font-size:11px;color:var(--muted)" title="Comes from the Builder demands table — change it there">🔗 from demand</span>` : ""}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span></td><td class="num">${inr(x.amount)}</td>
         <td>${x.pending ? `<button class="x" data-hpaid="${x.id}" title="Mark paid">✓</button>` : ""}<button class="x" data-del="led:${x.id}">✕</button></td></tr>`).join("") +
       `</tbody><tfoot><tr class="tot"><td colspan="3">Paid · own ${inr(own)} + loan ${inr(loan)}</td><td class="num">${inr(own + loan)}</td><td></td></tr>` +
       (pend.length ? `<tr><td colspan="3" style="color:var(--rose)">Pending · own ${inr(pOwn)} + loan ${inr(pLoan)}</td><td class="num">${inr(pOwn + pLoan)}</td><td></td></tr>` : "") + "</tfoot>"
@@ -667,6 +690,9 @@
     L.house.ledger.push({ id: uid(), date: $("hPend").checked ? "" : $("hDate").value, desc: $("hDesc").value.trim(), amount: a, src: $("hSrc").value, pending: $("hPend").checked });
     ["hDesc", "hAmt"].forEach(id => $(id).value = ""); $("hPend").checked = false; $("hForm").hidden = true; commit("Added."); };
   document.addEventListener("click", e => { const b = e.target.closest("[data-hpaid]"); if (!b) return; const x = L.house.ledger.find(y => y.id === b.dataset.hpaid);
+    if (x && x.dem) { const d = (L.builder.demands || []).find(y => y.id === x.dem);
+      if (d) { const f = x.src === "loan" ? "paidBank" : "paidOwn", amt = L.house.ledger.filter(y => y.dem === d.id && y.pending && y.src === x.src).reduce((a, y) => a + num(y.amount), 0);
+        d[f] = num(d[f]) + amt; d[f === "paidOwn" ? "ownDate" : "bankDate"] = today(); syncDemand(d); commit(`Marked paid — updated the builder demand too.`); return; } }
     if (x) { x.pending = false; x.date = x.date || today(); commit(`Marked <b>${esc(x.desc)}</b> as paid.`); } });
 
   // ---------- actions ----------
@@ -682,7 +708,7 @@
   };
   document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return;
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "✕"; }, 3000); return; }
-    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") L.builder.demands = L.builder.demands.filter(d => d.id !== id); else if (k === "led") L.house.ledger = L.house.ledger.filter(d => d.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
+    const [k, id] = b.dataset.del.split(":"); if (k === "pay") L.pays = L.pays.filter(p => p.id !== id); else if (k === "dem") { L.builder.demands = L.builder.demands.filter(d => d.id !== id); if (L.house) L.house.ledger = L.house.ledger.filter(x => x.dem !== id); } else if (k === "led") L.house.ledger = L.house.ledger.filter(d => d.id !== id); else L.disb = L.disb.filter(d => d.id !== id); commit("Deleted."); });
   document.addEventListener("change", e => { const s = e.target.closest(".bysel"); if (!s) return; const p = L.pays.find(x => x.id === s.dataset.id); if (p) { p.by = s.value; commit("Updated who paid."); } });
   $("dToggle").onclick = () => { $("dForm").hidden = !$("dForm").hidden; if (!$("dDate").value) $("dDate").value = today(); };
   $("dAdd").onclick = () => { const a = num($("dAmt").value), d = $("dDate").value; if (!a || !d) { toast("Enter a date and an amount."); return; }
