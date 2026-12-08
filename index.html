@@ -593,6 +593,10 @@
     const bank = v ? Math.min(1, loan / v) : 0; return { v, loan, bank, own: v ? 1 - bank : 0 }; }
   const BPAYERS = ["Yash", "Dewang", "Sudha", "Yash & Dewang", "Yash & Sudha", "Dewang & Sudha", "Yash, Dewang & Sudha"];
   const BCODE = { Yash: "YDS", Dewang: "DUS", Sudha: "SDS" };   // Yash Dewang Sheth · Dewang U. Sheth · Sudha D. Sheth initials
+  // who paid: chosen value, else read from the description (YDS / DUS / SDS or the names)
+  function byOf(x){ if (x.by) return x.by; const t = String(x.desc || "") + " " + String(x.note || ""), f = [];
+    if (/\bYDS\b|Yash/i.test(t)) f.push("Yash"); if (/\bDUS\b|Dewang\s*U|Dewang\s+Upendra/i.test(t) || (/Dewang/i.test(t) && !/Yash\s+Dewang|Sudha\s+Dewang/i.test(t))) f.push("Dewang"); if (/\bSDS\b|Sudha/i.test(t)) f.push("Sudha");
+    return f.length === 3 ? "Yash, Dewang & Sudha" : f.join(" & "); }
   const byLbl = v => String(v || "").replace(/Yash|Dewang|Sudha/g, n => BCODE[n]);
   const byOpts = sel => `<option value=""${sel ? "" : " selected"}>—</option>` + BPAYERS.map(n => `<option value="${n}"${n === sel ? " selected" : ""}>${byLbl(n)}${n.includes("&") || n.includes(",") ? "" : " (" + n + ")"}</option>`).join("");
   function demDue(){ const sh = bShares(); let own = 0, bank = 0;
@@ -698,7 +702,7 @@
     const own = paid.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), loan = paid.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     const pOwn = pend.filter(x => x.src === "own").reduce((a, x) => a + num(x.amount), 0), pLoan = pend.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0);
     $("ledTbl").innerHTML = led.length ? `<thead><tr><th>Date</th><th>Description</th><th>From</th><th>Amount</th><th></th></tr></thead><tbody>` +
-      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}${x.dem ? ` <span style="font-size:11px;color:var(--muted)" title="Comes from the Builder demands table — change it there">🔗 from demand</span>` : ""}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span>${x.src === "own" && !isCC(x) ? `<div><select class="bbysel" data-lby="${x.id}" style="margin-top:4px;font-size:12px">${byOpts(x.by || "")}</select>${x.by ? `<div class="byro" style="font-size:11px;color:var(--muted)">${esc(byLbl(x.by))}</div>` : ""}</div>` : ""}</td><td class="num">${inr(x.amount)}</td>
+      led.map(x => `<tr class="${x.pending ? "pend" : ""}"><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc)}${x.dem ? ` <span style="font-size:11px;color:var(--muted)" title="Comes from the Builder demands table — change it there">🔗 from demand</span>` : ""}</td><td><span class="src ${x.src}">${isCC(x) ? "CC · aside" : x.src === "loan" ? "Loan" : "Own"}</span>${x.src === "own" && !isCC(x) ? `<div><select class="bbysel" data-lby="${x.id}" style="margin-top:4px;font-size:12px">${byOpts(byOf(x))}</select>${byOf(x) ? `<div class="byro" style="font-size:11px;color:var(--muted)">${esc(byLbl(byOf(x)))}</div>` : ""}</div>` : ""}</td><td class="num">${inr(x.amount)}</td>
         <td>${x.pending ? `<button class="x" data-hpaid="${x.id}" title="Mark paid">✓</button>` : ""}<button class="x" data-del="led:${x.id}">✕</button></td></tr>`).join("") +
       `</tbody><tfoot><tr class="tot"><td colspan="3">Paid · own ${inr(own)} + loan ${inr(loan)}</td><td class="num">${inr(own + loan)}</td><td></td></tr>` +
       (pend.length ? `<tr><td colspan="3" style="color:var(--rose)">Pending · own ${inr(pOwn)} + loan ${inr(pLoan)}</td><td class="num">${inr(pOwn + pLoan)}</td><td></td></tr>` : "") + "</tfoot>"
@@ -748,7 +752,7 @@
       <div><div class="k">Towards builder</div><div class="v num" style="color:var(--mint)">${inr(bld)}</div><div class="s">${flatC ? (bld / flatC * 100).toFixed(1) + "% of flat cost · own funds, excl. loan" : "Own funds only · no loan, GST, TDS"}</div></div>
       <div><div class="k">From home loan</div><div class="v num" style="color:var(--blue)">${inr(loan)}</div><div class="s">${own + loan ? (loan / (own + loan) * 100).toFixed(1) : 0}% of paid · paid by bank</div>${loanParts}</div>
       ${(() => { const m = { YDS: 0, DUS: 0, SDS: 0 }; let unset = 0;
-        paid.filter(x => x.src === "own" && !isCC(x)).forEach(x => { const ps = byLbl(x.by).match(/YDS|DUS|SDS/g); if (!ps) { unset += num(x.amount); return; } ps.forEach(c => m[c] += num(x.amount) / ps.length); });
+        paid.filter(x => x.src === "own" && !isCC(x)).forEach(x => { const ps = byLbl(byOf(x)).match(/YDS|DUS|SDS/g); if (!ps) { unset += num(x.amount); return; } ps.forEach(c => m[c] += num(x.amount) / ps.length); });
         return `<div class="whopaid"><div class="k">👤 Who paid how much · till date</div>${Object.entries(m).map(([c, v]) => `<div class="wp"><span>${c}</span><b class="num">${inr(v)}</b></div>`).join("")}
           ${unset ? `<div class="wp" style="color:var(--muted)"><span>Not set yet</span><b class="num">${inr(unset)}</b></div><div class="s">Pick who paid (▾) on each “Own” row in the payments list below.</div>` : ""}
           <div class="wp" style="color:var(--blue)"><span>Bank (home loan)</span><b class="num">${inr(loan)}</b></div>
