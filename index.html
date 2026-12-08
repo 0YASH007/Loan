@@ -672,7 +672,9 @@
       return `<tr class="grp"><td colspan="2">${label}</td></tr>` + r.map(c => `<tr><td>${esc(c.label)}</td><td class="num">${inr(c.amount)}</td></tr>`).join("") +
         `<tr class="tot"><td>Total ${g === "Other" ? "other" : g}</td><td class="num">${inr(sumG(g))}</td></tr>`; };
     $("costTbl").innerHTML = h.costs.length ? `<tbody>${h.rate && h.sqft ? `<tr><td>${h.sqft} sq ft × ${inr(h.rate)}</td><td class="num">${inr(h.sqft * h.rate)}</td></tr>` : ""}` +
-      rowsFor("A", "A · Flat, taxes & registration") + rowsFor("B", "B · Miscellaneous") + (A && B ? `<tr class="tot"><td>Total A + B</td><td class="num">${inr(A + B)}</td></tr>` : "") + rowsFor("Other", "CC · kept aside (not in totals)") + "</tbody>"
+      rowsFor("A", "A · Flat, taxes & registration") + rowsFor("B", "B · Miscellaneous") + (A && B ? `<tr class="tot"><td>Total A + B</td><td class="num">${inr(A + B)}</td></tr>` : "") +
+      (() => { const cc = h.ledger.filter(x => /\bCC\b/i.test(x.desc || "") && !(x.src === "cc" || /^CC\b.*cash/i.test(x.desc || ""))).reduce((a, x) => a + num(x.amount), 0);
+        return cc ? `<tr class="grp"><td colspan="2">CC charges · paid to builder</td></tr><tr><td>CC charges</td><td class="num">${inr(cc)}</td></tr><tr class="tot"><td>Total house cost (A + B + CC)</td><td class="num">${inr(A + B + cc)}</td></tr>` : ""; })() + rowsFor("Other", "CC · kept aside (not in totals)") + "</tbody>"
       : `<tr><td class="empty">No cost sheet yet.</td></tr>`;
     const led = [...h.ledger].sort((a, b) => (a.pending - b.pending) || ((a.date || "9") < (b.date || "9") ? -1 : 1));
     const isCC = x => x.src === "cc" || /^CC\b.*cash/i.test(x.desc || "");
