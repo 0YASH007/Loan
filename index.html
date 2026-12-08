@@ -686,9 +686,11 @@
       (pend.length ? `<tr><td colspan="3" style="color:var(--rose)">Pending · own ${inr(pOwn)} + loan ${inr(pLoan)}</td><td class="num">${inr(pOwn + pLoan)}</td><td></td></tr>` : "") + "</tfoot>"
       : `<tr><td class="empty">No payments yet.</td></tr>`;
     $("dueTbl").innerHTML = (h.due || []).length ? "<tbody>" + h.due.map(d => `<tr class="${d.total ? "tot" : ""}"><td>${esc(d.label)}</td><td class="num">${inr(d.amount)}</td></tr>`).join("") + "</tbody>" : `<tr><td class="empty">—</td></tr>`;
-    const totalCost = A + B;
+    // CC charges (₹30,000) paid to the builder count in the house cost; the large CC cash amount ("Other" group) stays aside
+    const ccRe = /\bCC\b/i, ccPaid = paid.filter(x => ccRe.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0), ccCost = ccPaid + pend.filter(x => ccRe.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
+    const totalCost = A + B + ccCost;
     // CC charges (e.g. ₹30,000) are not part of the A + B cost sheet, so they don't count towards "paid of the house cost"
-    const outCC = paid.filter(x => /\bCC\b/i.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
+    const outCC = 0;
     { const loanPaid = loan, sanc = num(L.loan.sanctioned), loanLeft = Math.max(0, sanc - loanPaid), paidAll = own + loan - outCC, left = Math.max(0, totalCost - paidAll);
       HSUM = { totalCost, paid: paidAll, left, own, loan, loanLeft, ownNeeded: Math.max(0, left - loanLeft), cc: O }; }
     const notFlat = /GST|TDS|Registration|Stamp|Scanning|\bCC\b|Maintenance|Legal|Society|Club|Development|Share|Meter/i;
@@ -711,6 +713,7 @@
       { name: "GST 5%", note: "Govt charge on flat consideration", total: costOf(/^GST/i), paid: paidOf(/GST/i) },
       { name: "Stamp duty", note: "Govt charge", total: costOf(/^Stamp/i), paid: paidOf(/Stamp|Scanning/i) },
       { name: "Registration 6%", note: "Govt charge", total: costOf(/^Registration/i), paid: paidOf(/Registration/i) },
+      ...(ccCost ? [{ name: "CC charges", note: "Paid to builder · the CC cash amount stays aside", total: ccCost, paid: ccPaid, last: true }] : []),
       { name: "Possession charges (B)", note: "Club house, development, meters, maintenance, share, legal, society · due on completion", total: B,
         paid: paidOf(/Club|Development|Meter|Maintenance|Share money|Legal|Society/i) } ];
     let cum = 0;
@@ -718,11 +721,11 @@
       tiers.map((t, i) => { cum += t.total; const bal = t.total - t.paid;
         return `<tr><td><b>${t.name}</b><div style="font-size:13px;color:var(--muted);white-space:normal">${t.note}</div></td><td class="num">${inr(t.total)}</td><td class="num" style="color:var(--mint)">${inr(t.paid)}</td><td class="num" style="color:${bal > 0 ? "var(--rose)" : "var(--mint)"}">${inr(Math.max(0, bal))}</td></tr>` +
           (t.extra ? `<tr><td colspan="4" class="note">${t.extra}</td></tr>` : "") +
-          (i === 0 || i === 3 || i === 4 ? `<tr class="tot"><td>Running total${i === 0 ? " · flat" : i === 3 ? " · with govt charges (A)" : " · with possession charges (A + B)"}</td><td class="num">${inr(cum)}</td><td class="num">${inr(tiers.slice(0, i + 1).reduce((a, x) => a + x.paid, 0))}</td><td class="num">${inr(Math.max(0, cum - tiers.slice(0, i + 1).reduce((a, x) => a + x.paid, 0)))}</td></tr>` : ""); }).join("") +
+          (i === 0 || i === tiers.length - 2 || i === tiers.length - 1 ? `<tr class="tot"><td>Running total${i === 0 ? " · flat" : i === tiers.length - 2 ? (ccCost ? " · with govt & CC charges (A + CC)" : " · with govt charges (A)") : (ccCost ? " · total house cost (A + B + CC)" : " · with possession charges (A + B)")}</td><td class="num">${inr(cum)}</td><td class="num">${inr(tiers.slice(0, i + 1).reduce((a, x) => a + x.paid, 0))}</td><td class="num">${inr(Math.max(0, cum - tiers.slice(0, i + 1).reduce((a, x) => a + x.paid, 0)))}</td></tr>` : ""); }).join("") +
       "</tbody>" : `<tr><td class="empty">No cost sheet yet.</td></tr>`;
     $("hSum").innerHTML = `
-      <div><div class="k">Total house cost</div><div class="v num">${inr(totalCost)}</div><div class="s">A ${inr(A)} + B ${inr(B)}${O ? " · CC " + inr(O) + " kept aside" : ""}</div></div>
-      <div><div class="k">Paid so far</div><div class="v num" style="color:var(--mint)">${inr(own + loan - outCC)}</div><div class="s">${totalCost ? ((own + loan - outCC) / totalCost * 100).toFixed(1) + "% of total" : ""}${outCC ? ` · + CC charges ${inr(outCC)} paid (outside house cost)` : ""}</div><div class="bar" style="margin-top:7px;height:6px"><i style="width:${totalCost ? Math.min(100, (own + loan - outCC) / totalCost * 100) : 0}%"></i></div></div>
+      <div><div class="k">Total house cost</div><div class="v num">${inr(totalCost)}</div><div class="s">A ${inr(A)} + B ${inr(B)}${ccCost ? " + CC charges " + inr(ccCost) : ""}${O ? " · CC " + inr(O) + " kept aside" : ""}</div></div>
+      <div><div class="k">Paid so far</div><div class="v num" style="color:var(--mint)">${inr(own + loan - outCC)}</div><div class="s">${totalCost ? ((own + loan - outCC) / totalCost * 100).toFixed(1) + "% of total" : ""}</div><div class="bar" style="margin-top:7px;height:6px"><i style="width:${totalCost ? Math.min(100, (own + loan - outCC) / totalCost * 100) : 0}%"></i></div></div>
       <div><div class="k">From own funds · charges</div><div class="v num" style="color:var(--gold)">${inr(own - bld)}</div><div class="s">Taxes & charges only · flat is under Towards builder</div>${ownParts}</div>
       <div><div class="k">Towards builder</div><div class="v num" style="color:var(--mint)">${inr(bld)}</div><div class="s">${flatC ? (bld / flatC * 100).toFixed(1) + "% of flat cost · own funds, excl. loan" : "Own funds only · no loan, GST, TDS"}</div></div>
       <div><div class="k">From home loan</div><div class="v num" style="color:var(--blue)">${inr(loan)}</div><div class="s">${own + loan ? (loan / (own + loan) * 100).toFixed(1) : 0}% of paid · paid by bank</div>${loanParts}</div>
