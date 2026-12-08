@@ -190,6 +190,17 @@
   .bbysel{font:inherit;font-size:13px;padding:5px 6px;border-radius:8px;border:1px solid var(--line,#ccd);background:transparent;color:inherit;max-width:150px}
   .byro{display:none}body.ro .bbysel{display:none}body.ro .byro{display:block}
   .whopaid .wp{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed rgba(127,140,170,.25);font-size:14px}.whopaid .wp.tot{border:0;font-weight:700}.whopaid .wsub{font-size:11.5px;color:var(--muted);margin:-2px 0 2px;text-align:right}
+  /* phones: one KPI per row, numbers never cut off */
+  @media(max-width:600px){
+    .kpis{grid-template-columns:1fr!important;gap:10px}
+    .kpi{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline;padding:12px 14px}
+    .kpi .k{grid-column:1;letter-spacing:.06em!important;font-size:12px!important}
+    .kpi .v{grid-column:2;grid-row:1 / span 2;font-size:22px!important;margin:0;text-align:right;white-space:nowrap}
+    .kpi .s{grid-column:1 / -1;font-size:13px!important}
+    .kpi .s span[style*="gold"]{display:block;margin-top:4px}
+    .paybar .pbbtn{width:100%}.paybar .btn{flex:1 1 auto}
+  }
+  .v{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
