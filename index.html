@@ -437,7 +437,8 @@
     for (const e of ev) { if (from && e.d <= from) continue;
       if (e.t === "D") bal += e.a;
       else if (e.t === "prepay") { bal -= e.a; paid += e.a; }
-      else if (e.t === "emi") { const p = Math.max(0, e.a - bal * mRate(e.d)); bal -= p; paid += p; } }
+      // before EMIs start (pre-EMI period) the bank collects interest separately, so an EMI-sized payment goes fully to principal
+      else if (e.t === "emi") { const pre = L.loan.emiStart && e.d < L.loan.emiStart, p = pre ? e.a : Math.max(0, e.a - bal * mRate(e.d)); bal -= p; paid += p; } }
     return { bal: Math.max(0, bal), paid };
   }
   function amort(bal, emi, startDate, extraMonthly = 0, maxN = 600){
