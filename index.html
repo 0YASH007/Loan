@@ -788,6 +788,10 @@
   // ---------- actions ----------
   function commit(msg){ lsSave(); CLOUD.save(); render(); if (msg) toast(msg); }
   $("pDate").value = today();
+  // a tab left open overnight kept yesterday's date — move the auto-filled date forward to today (unless you picked a date yourself)
+  { let auto = today(); $("pDate").addEventListener("input", () => { auto = null; });
+    const fresh = () => { if (auto && auto !== today() && $("pDate").value === auto) { auto = today(); $("pDate").value = auto; } };
+    document.addEventListener("visibilitychange", fresh); window.addEventListener("focus", fresh); $("pAmt").addEventListener("focus", fresh); }
   document.addEventListener("click", e => {
     if (e.target.closest("#payOther")) { const c = $("addPayCard"); $("pDate").value = today(); c.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("pAmt").focus(), 400); return; }
     const b = e.target.closest("#payNow"); if (!b || document.body.classList.contains("ro")) return;
@@ -804,7 +808,7 @@
     if (L.pays.some(x => x.date === p.date && num(x.amount) === a && x.type === p.type) && $("pAdd").dataset.ok !== "1") {
       $("pAdd").dataset.ok = "1"; $("pHint").textContent = "Same payment already added for this date — tap again to add anyway."; setTimeout(() => { $("pAdd").dataset.ok = ""; $("pHint").textContent = ""; }, 6000); return; }
     $("pAdd").dataset.ok = ""; $("pHint").textContent = "";
-    L.pays.push(p); $("pAmt").value = ""; $("pNote").value = ""; commit(`Added <b>${inr(a, a % 1 ? 2 : 0)}</b> ${p.type === "emi" ? "EMI" : p.type === "prepay" ? "prepayment" : "interest"}.`);
+    L.pays.push(p); $("pAmt").value = ""; $("pNote").value = ""; $("pDate").value = today(); commit(`Added <b>${inr(a, a % 1 ? 2 : 0)}</b> ${p.type === "emi" ? "EMI" : p.type === "prepay" ? "prepayment" : "interest"}.`);
   };
   document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return;
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "✕"; }, 3000); return; }
