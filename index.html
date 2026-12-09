@@ -509,7 +509,7 @@
     renderHouse(); renderBuilder(); renderPayers(); renderPays(); renderDisb(); renderLoanForm(); renderSim(base, emi, fromDate, inEmi ? bal : base, plan); renderSchedule(plan);
     // ---- targets at the top ----
     const loanFree = plan.rows.length ? fmtM(plan.rows[plan.rows.length - 1].date) : "";
-    const sanc = num(ln.sanctioned), repaidPct = sanc ? Math.min(100, prinPaid / sanc * 100) : 0;
+    const sanc = num(ln.sanctioned), disbTot = L.disb.reduce((a, d) => a + num(d.amount), 0) || sanc, repaidPct = disbTot ? Math.min(100, prinPaid / disbTot * 100) : 0;
     const H = HSUM && HSUM.totalCost ? HSUM : null, DD = demDue();
     $("tgt").hidden = false;
     $("tgt").innerHTML =
@@ -522,7 +522,7 @@
         <div class="s">${DD.own ? `Due now on builder demand: <b style="color:var(--gold)">${inr(DD.own)}</b>` : `✅ Your part of every builder demand so far is paid`} · rest is for future stages</div></div>` : "") +
       `<div><div class="k">🏦 Loan payoff target</div><div class="v num" style="color:var(--blue)">${inr(bal)} <span style="font-size:15px;color:#6b7280">owed</span></div>
         <div class="bar"><i style="width:${repaidPct}%"></i></div>
-        <div class="s">${inr(prinPaid)} of ${inr(sanc)} repaid (${repaidPct.toFixed(1)}%)${loanFree ? ` · loan-free by <b>${loanFree}</b>` : ""}</div>
+        <div class="s">${inr(prinPaid)} of ${inr(disbTot)} disbursed repaid (${repaidPct.toFixed(1)}%)${loanFree ? ` · loan-free by <b>${loanFree}</b>` : ""}</div>
         ${DD.bank ? `<div class="s">+ <b>${inr(DD.bank)}</b> the bank still has to release for the current demand — the amount owed goes up when it's paid</div>` : ""}</div>`;
     // ---- summary for the Money tab on the same site (this browser only) ----
     if (!VIEW && !ASK) try { localStorage.setItem("homeloan_summary", JSON.stringify({ at: Date.now(), bank: ln.bank || "", sanctioned: sanc, disbursed: dis, outstanding: bal, repaid: prinPaid,
