@@ -789,6 +789,12 @@
   // ---------- actions ----------
   function commit(msg){ lsSave(); CLOUD.save(); render(); if (msg) toast(msg); }
   $("pDate").value = today();
+  // Enter in a form box = press that form's main button (Add payment / Add / Save …)
+  document.addEventListener("keydown", e => { if (e.key !== "Enter" || e.isComposing) return; const i = e.target;
+    if (!i.matches || !i.matches("input:not([type=checkbox]), select") || i.classList.contains("payin")) return;
+    const box = i.closest(".form, .card"); if (!box) return;
+    const b = [...box.querySelectorAll("button.btn.solid")].find(x => x.offsetParent !== null && !x.disabled); if (!b) return;
+    e.preventDefault(); i.blur(); b.click(); });
   // a tab left open overnight kept yesterday's date — move the auto-filled date forward to today (unless you picked a date yourself)
   { let auto = today(); $("pDate").addEventListener("input", () => { auto = null; });
     const fresh = () => { if (auto && auto !== today() && $("pDate").value === auto) { auto = today(); $("pDate").value = auto; } };
