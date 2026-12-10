@@ -1235,5 +1235,44 @@ document.addEventListener("keydown", e => { if (e.key !== "ArrowRight") return; 
   const pv = (location.hash.match(/sky=(\w+)/) || [])[1]; if (pv) setTimeout(() => { fx.className = ["day","dawn","dusk","night"].includes(pv) ? `ph-${pv} wx-clear se-winter` : `ph-day wx-${pv} se-winter`; }, 500);
 })();
 </script>
+<script>
+// Quick-jump tabs: label the sections (used by the Money_Portfolio Loan tab too) and, when opened on its own, show a row of tabs
+(function(){
+  const MAP = [["hero", "📊 Overview"], ["Add a payment", "➕ Add payment"], ["Who paid what", "👪 Who paid"], ["House cost", "🏠 House cost"], ["Builder demands", "🏗️ Builder"],
+    ["Payments", "🧾 Payments"], ["Prepayment planner", "💡 Prepay"], ["Balance over time", "📉 Balance"], ["Disbursements", "🏦 Disbursed"], ["Loan details", "⚙️ Details"], ["Repayment schedule", "📅 Schedule"]];
+  const clean = t => t.replace(/[^\p{L}\p{N}& ]/gu, "").replace(/\s+/g, " ").trim();
+  function mark(){ const app = document.getElementById("app"); if (!app) return [];
+    const out = [], hero = app.querySelector(".hero"); if (hero) { hero.id = hero.id || "lsec-overview"; hero.dataset.jtitle = MAP[0][1]; out.push(hero); }
+    app.querySelectorAll(".card").forEach((c, i) => { const h = c.querySelector("h2"); if (!h) return; const t = clean(h.childNodes[0] ? h.childNodes[0].textContent || h.textContent : h.textContent);
+      const m = MAP.find(([k]) => k !== "hero" && t.startsWith(k)); if (!m) return; c.id = c.id || "lsec-" + i; c.dataset.jtitle = m[1]; out.push(c); });
+    return out; }
+  const st = document.createElement("style");
+  st.textContent = `.ljump{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;width:max-content;max-width:calc(100vw - 24px);margin:14px auto 0;padding:5px;border-radius:999px;background:rgba(255,255,255,.92);
+      border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.08);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:40}
+    .ljump::-webkit-scrollbar{display:none}.ljump.float{position:fixed;top:8px;left:50%;transform:translateX(-50%);margin:0}
+    .ljump button{flex:0 0 auto;border:0;cursor:pointer;padding:8px 13px;border-radius:999px;background:transparent;color:var(--text);font:700 13px Sora,system-ui,sans-serif;white-space:nowrap;transition:background .2s,transform .15s}
+    .ljump button:hover{background:rgba(15,118,110,.08)}.ljump button:active{transform:scale(.94)}.ljump button.on{background:var(--teal);color:#fff}
+    .lflash{animation:lFlash 1.4s ease-out}@keyframes lFlash{0%{box-shadow:0 0 0 3px rgba(15,118,110,.6),0 0 26px rgba(15,118,110,.35)}100%{box-shadow:0 0 0 0 transparent}}`;
+  document.head.appendChild(st);
+  const embedded = window.self !== window.top;
+  let nav, slot, pad;
+  function build(){ const secs = mark(); if (embedded || !secs.length) return;
+    if (!nav) { slot = document.createElement("div"); nav = document.createElement("nav"); nav.className = "ljump"; nav.setAttribute("aria-label", "Jump to section");
+      pad = document.createElement("div"); const app = document.getElementById("app"); app.prepend(nav); app.prepend(slot); app.appendChild(pad); }
+    nav.innerHTML = secs.map(x => `<button data-ljt="${x.id}">${x.dataset.jtitle}</button>`).join(""); }
+  document.addEventListener("click", e => { const b = e.target.closest("[data-ljt]"); if (!b) return; const el = document.getElementById(b.dataset.ljt); if (!el) return;
+    nav.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); try { b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch(_){}
+    pad.style.height = "0px"; const top = el.getBoundingClientRect().top + scrollY - 70, room = document.documentElement.scrollHeight - top; pad.style.height = Math.max(0, innerHeight - room + 10) + "px";
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; scrollTo({ top, behavior: calm ? "auto" : "smooth" });
+    el.classList.remove("lflash"); void el.offsetWidth; el.classList.add("lflash"); });
+  addEventListener("scroll", () => { if (!nav) return; const fl = slot.getBoundingClientRect().top < 8;
+    if (fl !== nav.classList.contains("float")) { slot.style.height = fl ? nav.offsetHeight + 14 + "px" : "0px"; nav.classList.toggle("float", fl); }
+    if (!fl) nav.querySelectorAll("button").forEach(x => x.classList.remove("on")); }, { passive: true });
+  // sections appear once the loan has loaded; build now and again shortly after
+  build(); setTimeout(build, 800); setTimeout(build, 2500);
+  // flash for jumps that come from the Money_Portfolio tab
+  const fl = document.createElement("style"); fl.textContent = ".mflash{animation:lFlash 1.4s ease-out}"; document.head.appendChild(fl);
+})();
+</script>
 </body>
 </html>
