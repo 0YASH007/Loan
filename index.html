@@ -201,6 +201,9 @@
     .paybar .pbbtn{width:100%}.paybar .btn{flex:1 1 auto}
   }
   .v{overflow-wrap:anywhere}
+  .flatonly{margin-top:14px;border:1px solid var(--line);border-radius:16px;padding:12px 14px}.flatonly:empty{display:none}
+  .fo-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;justify-content:space-between}.fo-head span{font-size:12px;color:var(--muted)}
+  .fo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:10px}.fo-grid .k{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.fo-grid .v{font-size:24px;font-weight:800}.fo-grid .s{font-size:12.5px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -266,6 +269,7 @@
       <div class="card span2 house">
         <h2>🏠 House cost & payments <button class="btn" id="hToggle">+ Add payment</button></h2>
         <div class="hsum" id="hSum"></div>
+        <div class="flatonly" id="flatOnly"></div>
         <div class="hsub" style="margin-top:14px">Stage-wise: what's paid against each part of the cost</div>
         <div class="tw"><table class="tbl" id="stageTbl"></table></div>
         <div class="form bform" id="hForm" hidden>
@@ -746,6 +750,16 @@
     const paidOf = re => paid.filter(x => re.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
     const flatPaid = paid.filter(x => !notFlat.test(x.desc || "")).reduce((a, x) => a + num(x.amount), 0);
     const tds = paidOf(/TDS/i);
+    // ---- flat price only: what's been paid towards the flat itself (own + loan), no GST / TDS / stamp / registration ----
+    { const fr = paid.filter(x => !notFlat.test(x.desc || "") && !isCC(x)).sort((a, b) => (a.date || "") < (b.date || "") ? -1 : 1), fo = fr.filter(x => x.src !== "loan").reduce((a, x) => a + num(x.amount), 0), fl = fr.filter(x => x.src === "loan").reduce((a, x) => a + num(x.amount), 0), fp = fo + fl;
+      const fpend = pend.filter(x => !notFlat.test(x.desc || "") && !isCC(x)).reduce((a, x) => a + num(x.amount), 0);
+      $("flatOnly").innerHTML = flatC ? `<div class="fo-head"><b>🏠 Flat price & what's paid towards it</b><span>no GST, TDS, stamp duty or registration</span></div>
+        <div class="fo-grid"><div><div class="k">Flat price</div><div class="v num">${inr(flatC)}</div><div class="s">Agreement value incl. parking</div></div>
+          <div><div class="k">Paid towards flat</div><div class="v num" style="color:var(--mint)">${inr(fp)}</div><div class="s">${(fp / flatC * 100).toFixed(1)}% · own ${inr(fo)} + loan ${inr(fl)}</div></div>
+          <div><div class="k">Flat still to pay</div><div class="v num" style="color:var(--rose)">${inr(Math.max(0, flatC - fp))}</div><div class="s">${tds ? `Builder shows ${inr(Math.max(0, flatC - fp - tds))} — your TDS ${inr(tds)} counts as paid` : ""}${fpend ? `${tds ? " · " : ""}${inr(fpend)} pending` : ""}</div></div></div>
+        <div class="bar" style="height:8px;margin:8px 0 4px"><i style="width:${Math.min(100, fp / flatC * 100)}%"></i></div>
+        <div class="tw"><table class="tbl fo-tbl"><thead><tr><th>Date</th><th style="text-align:left">Payment</th><th>From</th><th>Amount</th></tr></thead><tbody>${fr.map(x => `<tr><td>${x.date ? fmtD(x.date) : "—"}</td><td style="text-align:left">${esc(x.desc || "")}</td><td><span class="src ${x.src}">${x.src === "loan" ? "Loan" : "Own"}</span></td><td class="num">${inr(num(x.amount))}</td></tr>`).join("")}
+          <tr class="tot"><td></td><td style="text-align:left">Total paid towards flat</td><td></td><td class="num">${inr(fp)}</td></tr></tbody></table></div>` : ""; }
     const tiers = [
       { name: "Flat consideration", note: "Agreement value + car parking · paid to builder", total: flatC, paid: flatPaid + tds,
         extra: tds ? `Includes TDS 1% ${inr(tds)} paid to govt on the builder's behalf` : "" },
