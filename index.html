@@ -935,6 +935,7 @@
     if (pending.fix) { if (!L || !L.house) { toast("Open your loan first, then tap the link again."); return; } const h = L.house, done = [];
       pending.fix.forEach(o => { const re = new RegExp(o.match, "i"), amt = x => Math.abs(num(x.amount) - num(o.amount)) < 1;
         if (o.op === "renameLed") h.ledger.filter(x => re.test(x.desc || "") && amt(x) && x.src !== "cc").forEach(x => { done.push(`Payment “${x.desc}” ${inr(num(x.amount))} → “${o.to}”`); x.desc = o.to; });
+        if (o.op === "setByLed") h.ledger.filter(x => re.test(x.desc || "") && amt(x) && x.src !== "cc" && x.by !== o.by).forEach(x => { x.by = o.by; done.push(`“${x.desc}” ${inr(num(x.amount))} paid by ${byLbl(o.by)}`); });
         if (o.op === "delLed") { const k = h.ledger.filter(x => re.test(x.desc || "") && amt(x)); k.forEach(x => done.push(`Removed payment “${x.desc}” ${inr(num(x.amount))}`)); h.ledger = h.ledger.filter(x => !k.includes(x)); }
         if (o.op === "delCost") { const k = h.costs.filter(x => re.test(x.label || "") && amt(x)); k.forEach(x => done.push(`Removed cost “${x.label}” ${inr(num(x.amount))}`)); h.costs = h.costs.filter(x => !k.includes(x)); }
         if (o.op === "addCost" && !h.costs.some(x => new RegExp(o.ifMissing, "i").test(x.label || ""))) { h.costs.push({ label: o.label, amount: num(o.amount), group: o.group || "A" }); done.push(`Added cost “${o.label}” ${inr(num(o.amount))}`); } });
