@@ -460,7 +460,7 @@
   // ---------- render ----------
   function render(){ $("shareBtn").hidden = !L || !!VIEW || !!ASK;
     if (!L || pending) { $("app").hidden = true; $("setup").hidden = false;
-      if (pending && L) { $("blankBtn").textContent = pending.merge || pending.append ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
+      if (pending && L) { $("blankBtn").textContent = pending.merge || pending.append || pending.fix ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
       return; }
     $("setup").hidden = true; $("app").hidden = false;
     if (migrateDemands()) { lsSave(); CLOUD.save(); }
@@ -751,10 +751,10 @@
         extra: tds ? `Includes TDS 1% ${inr(tds)} paid to govt on the builder's behalf` : "" },
       { name: "GST 5%", note: "Govt charge on flat consideration", total: costOf(/^GST/i), paid: paidOf(/GST/i) },
       { name: "Stamp duty", note: "Govt charge", total: costOf(/^Stamp/i), paid: paidOf(/Stamp|Scanning/i) },
-      { name: "Registration 6%", note: "Govt charge", total: costOf(/^Registration/i), paid: paidOf(/Registration/i) },
+      { name: costOf(/^Registration fee/i) ? "Stamp duty 6% + registration fee" : "Registration 6%", note: "Govt charge · paid via builder", total: costOf(/^Registration/i), paid: paidOf(/Registration/i) },
       ...(ccCost ? [{ name: "CC charges", note: "Paid to builder · the CC cash amount stays aside", total: ccCost, paid: ccPaid, last: true }] : []),
       { name: "Possession charges (B)", note: "Club house, development, meters, maintenance, share, legal, society · due on completion", total: B,
-        paid: paidOf(/Club|Development|Meter|Maintenance|Share money|Legal|Society/i) } ];
+        paid: paidOf(/Club|Development|Meter|Maintenance|Share money|Legal|Society/i) } ].filter((t, i) => i === 0 || t.total || t.paid);   // hide empty rows (e.g. no separate stamp line)
     let cum = 0;
     $("stageTbl").innerHTML = h.costs.length ? `<thead><tr><th>Part</th><th>Cost</th><th>Paid</th><th>Balance</th></tr></thead><tbody>` +
       tiers.map((t, i) => { cum += t.total; const bal = t.total - t.paid;
@@ -847,6 +847,13 @@
     L = null; try { localStorage.removeItem(LS); } catch(e){} CLOUD.remove(); render(); };
   $("blankBtn").onclick = () => { L = BLANK(); editing = true; commit("Fill in your loan details to get started."); };
   $("importBtn").onclick = () => { if (!pending) return;
+    if (pending.fix) { if (!L || !L.house) { toast("Open your loan first, then tap the link again."); return; } const h = L.house, done = [];
+      pending.fix.forEach(o => { const re = new RegExp(o.match, "i"), amt = x => Math.abs(num(x.amount) - num(o.amount)) < 1;
+        if (o.op === "renameLed") h.ledger.filter(x => re.test(x.desc || "") && amt(x) && x.src !== "cc").forEach(x => { done.push(`Payment “${x.desc}” ${inr(num(x.amount))} → “${o.to}”`); x.desc = o.to; });
+        if (o.op === "delLed") { const k = h.ledger.filter(x => re.test(x.desc || "") && amt(x)); k.forEach(x => done.push(`Removed payment “${x.desc}” ${inr(num(x.amount))}`)); h.ledger = h.ledger.filter(x => !k.includes(x)); }
+        if (o.op === "delCost") { const k = h.costs.filter(x => re.test(x.label || "") && amt(x)); k.forEach(x => done.push(`Removed cost “${x.label}” ${inr(num(x.amount))}`)); h.costs = h.costs.filter(x => !k.includes(x)); }
+        if (o.op === "addCost" && !h.costs.some(x => new RegExp(o.ifMissing, "i").test(x.label || ""))) { h.costs.push({ label: o.label, amount: num(o.amount), group: o.group || "A" }); done.push(`Added cost “${o.label}” ${inr(num(o.amount))}`); } });
+      pending = null; commit(done.length ? "Fixed: " + done.map(esc).join(" · ") : "Nothing to change — it was already fixed."); return; }
     if (pending.append) { if (!L) { toast("Open your loan first, then tap the link again."); return; } let n = 0, skip = 0;
       const same = (x, y) => x.date === y.date && Math.abs(num(x.amount) - num(y.amount)) < 1;
       (pending.pays || []).forEach(p => { if (L.pays.some(x => same(x, p))) { skip++; return; } L.pays.push(Object.assign({ id: uid(), by: (payers()[0] || {}).name || "" }, p)); n++; });
@@ -997,7 +1004,8 @@
     try { await navigator.clipboard.writeText(url); toast("Read-only link copied. Anyone with it can see these figures."); }
     catch(e){ prompt("Copy this read-only link:", url); } };
   if (pending) { $("importBtn").hidden = false;
-    if (pending.append) { $("importBtn").textContent = "Add these payments"; $("setupHint").innerHTML = "This private link <b>adds</b> " + ((pending.pays || []).length + (pending.disb || []).length) + " entries from your bank statement to your loan. Anything already there is skipped; nothing else changes."; }
+    if (pending.fix) { $("importBtn").textContent = "Apply these fixes"; $("setupHint").innerHTML = "This private link makes these changes to your house costs, and nothing else:<br>" + pending.fix.map(o => "• " + esc(o.say || o.op)).join("<br>"); }
+    else if (pending.append) { $("importBtn").textContent = "Add these payments"; $("setupHint").innerHTML = "This private link <b>adds</b> " + ((pending.pays || []).length + (pending.disb || []).length) + " entries from your bank statement to your loan. Anything already there is skipped; nothing else changes."; }
     else if (pending.merge) { $("importBtn").textContent = "Add house cost sheet"; $("setupHint").innerHTML = "This private link <b>adds</b> your house cost sheet and payments to your loan. Nothing else changes."; }
     else $("setupHint").innerHTML = L ? "You opened a setup link, but a loan already exists here. Loading it will <b>replace</b> the current one." : "Tap below to load the loan from your private setup link.";
     if (L) { $("setup").hidden = false; } }
