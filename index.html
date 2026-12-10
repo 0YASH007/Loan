@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f7f4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Home Loan EMI Tracker</title>
-<meta name="build" content="loan-2026-12-10-d">
+<meta name="build" content="loan-2026-12-10-e">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -222,8 +222,9 @@
   .hgoal>.k{grid-column:1;grid-row:1}.hgoal>.v{grid-column:1;grid-row:2}
   .bldw{grid-column:2;grid-row:1/span 2;align-self:start;width:100%;margin:0 0 6px;text-align:center;position:relative}
   /* narrow cards (4-across on laptops): building beside the heading, amount full width below it */
-  @media (min-width:1180px) and (max-width:1699px){.hgoal{grid-template-columns:minmax(0,1fr) 52%}.hgoal>.v{grid-column:1/-1;grid-row:2}.bldw{grid-row:1}}
-  @media (max-width:340px){.hgoal{grid-template-columns:minmax(0,1fr) 50%}.hgoal>.v{grid-column:1/-1;grid-row:2}.bldw{grid-row:1}}
+  /* the photo is tall: keep it a slim column so the amount stays beside it */
+  .hgoal:has(.bldw.photo){grid-template-columns:minmax(0,1fr) clamp(84px,34%,128px)}
+  .hgoal:has(.bldw.photo)>.v{align-self:end}
   .bldw svg{border-radius:10px;overflow:hidden}.bldw .bpct{display:none}
   .hgoal .v{white-space:nowrap;font-size:clamp(18px,1.75vw,26px)!important;overflow:hidden;text-overflow:clip}.hgoal .v span{display:block;white-space:normal}
   .bld{width:100%;height:auto;display:block;overflow:visible}
@@ -243,6 +244,19 @@
   .bld .lvl.b{fill:#10b981}
   .bld .lawn{fill:#34d399}.bld .tree circle{fill:#10b981}.bld .ptr{stroke:#10b981;stroke-width:.8;stroke-dasharray:2 1.4}
   .bld .lvl{font:700 5.5px sans-serif;fill:rgba(127,140,170,.9)}
+  /* the real building picture */
+  .bldw.photo .bph{position:relative;border-radius:10px;overflow:hidden;line-height:0;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .bph img{width:100%;height:auto;display:block}
+  .bph-dim{filter:grayscale(1) brightness(1.08) contrast(.75) opacity(.75)}
+  .bph-col{position:absolute;inset:0;transition:clip-path 1.6s cubic-bezier(.2,.9,.3,1)}
+  .bph-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#10b981,transparent);box-shadow:0 0 10px #10b981;transition:top 1.6s cubic-bezier(.2,.9,.3,1)}
+  .bldw.done .bph-line{display:none}
+  .bph-over{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .bph-ring{fill:none;stroke:#10b981;stroke-width:1.6;transform-origin:135px 104px;animation:bphPing 1.8s ease-out infinite}
+  .bph-dot{fill:#10b981;stroke:#fff;stroke-width:1}
+  .bph-tag{fill:rgba(6,40,30,.78)}.bph-txt{font:800 8px Sora,system-ui,sans-serif;fill:#fff}
+  @keyframes bphPing{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.2);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.bph-ring{animation:none}}
   /* realistic tower crane */
   .bld .c-chord{fill:none;stroke:#e8a317;stroke-width:1.1;stroke-linejoin:round}
   .bld .c-lace{fill:none;stroke:#e8a317;stroke-width:.55;opacity:.95}
@@ -1005,68 +1019,18 @@
           <g class="c-load"><path d="M${mx + jl * .45} ${ty + 30}l-1.6 2.6h3.2z" class="c-hook"/><path d="M${mx + jl * .45} ${ty + 32.6}L${mx + jl * .45 - 6} ${ty + 36}M${mx + jl * .45} ${ty + 32.6}L${mx + jl * .45 + 6} ${ty + 36}" class="c-sling"/>
             <rect x="${mx + jl * .45 - 8}" y="${ty + 36}" width="16" height="1.6" class="c-beam"/><rect x="${mx + jl * .45 - 8}" y="${ty + 37.8}" width="16" height="1.6" class="c-beam"/><rect x="${mx + jl * .45 - 8}" y="${ty + 39.6}" width="16" height="1.6" class="c-beam"/></g></g>
       </g></g>`; }
-  function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0));
-    const FLOORS = 20, POD = 3, MYF = 17, TF = FLOORS - POD, fh = 6.4, W = 226, G = 16, H = G + FLOORS * fh + 50, base = H - G;
-    const podTop = base - POD * fh, top = base - FLOORS * fh, lit = Math.round(frac * TF * 4), done = frac >= 0.999;
-    const AX = 58, AW = 48, BX = 110, BW = 52, AS = 6, BS = 7;       // towers A and B, with a shaded side face of AS / BS
-    let wa = "", wb = "", slabs = "", rails = "", n = 0;
-    const colsA = [4, 13.5, 28, 37.5], colsB = [4, 13.5, 30, 39.5];          // two windows each side of a central recess, like the real towers
-    for (let f = POD; f < FLOORS; f++) { const y = base - (f + 1) * fh;
-      slabs += `<rect x="${AX}" y="${y + fh - 1}" width="${AW}" height="1" fill="#fff"/><rect x="${BX}" y="${y + fh - 1}" width="${BW}" height="1" fill="#fff"/>`;
-      colsA.forEach(cx => { wa += `<rect x="${AX + cx}" y="${y + .9}" width="7.6" height="${fh - 2.3}" fill="url(#sdGlass)"/>`; });
-      rails += `<rect x="${AX + 3}" y="${y + fh - 2.6}" width="19" height="1.4" fill="#cfe9f7" opacity=".55"/><rect x="${AX + 27}" y="${y + fh - 2.6}" width="19" height="1.4" fill="#cfe9f7" opacity=".55"/>`;
-      colsB.forEach((cx, c) => { const on = n < lit, mine = f === MYF - 1 && c === 1;
-        wb += `<rect x="${BX + cx}" y="${y + .9}" width="8" height="${fh - 2.3}" ${mine ? `class="w mine" fill="#10b981"` : on ? `class="w on" fill="url(#sdLit)" filter="url(#sdGlow)"` : `fill="url(#sdGlass)"`} style="animation-delay:${((f * 7 + c * 3) % 23) / 10}s"/>`; n++; });
-      rails += `<rect x="${BX + 3}" y="${y + fh - 2.6}" width="20" height="1.4" fill="#cfe9f7" opacity=".55"/><rect x="${BX + 29}" y="${y + fh - 2.6}" width="20" height="1.4" fill="#cfe9f7" opacity=".55"/>`; }
-    let louv = ""; for (let x = AX - 6; x < BX + BW + 6; x += 3.2) louv += `<rect x="${x}" y="${podTop + 1}" width="1.4" height="${POD * fh - 8}" fill="#6e3f27" opacity=".55"/>`;
-    const palm = (x, h) => `<g transform="translate(${x} ${base})"><path d="M0 0 Q1.5 ${-h / 2} 0.6 ${-h}" stroke="#7a5a3a" stroke-width="1.4" fill="none"/>
-      <g transform="translate(0.6 ${-h})" fill="#2f8f5b"><path d="M0 0 Q-7 -3 -11 2 Q-6 -1 0 0Z"/><path d="M0 0 Q7 -3 11 2 Q6 -1 0 0Z"/><path d="M0 0 Q-4 -7 -9 -6 Q-4 -4 0 0Z"/><path d="M0 0 Q4 -7 9 -6 Q4 -4 0 0Z"/><path d="M0 0 Q0 -8 -2 -10 Q1 -6 0 0Z"/></g></g>`;
-    const myY = base - MYF * fh + fh / 2, crownA = top - 22, crownB = top - 13;
-    return `<div class="bldw${done ? " done" : ""}" title="${(frac * 100).toFixed(1)}% of the house paid"><svg viewBox="0 0 ${W} ${H}" class="bld real" aria-hidden="true">
-      <defs>
-        <linearGradient id="sdSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb6e8"/><stop offset=".7" stop-color="#cfe5f6"/><stop offset="1" stop-color="#eef5fa"/></linearGradient>
-        <linearGradient id="sdWall" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8ee"/></linearGradient>
-        <linearGradient id="sdSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9c3cd"/><stop offset="1" stop-color="#8e9aa6"/></linearGradient>
-        <linearGradient id="sdFin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d8995"/><stop offset=".5" stop-color="#a7b2bd"/><stop offset="1" stop-color="#6f7b87"/></linearGradient>
-        <linearGradient id="sdGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9cc3e2"/><stop offset=".45" stop-color="#4f7fa6"/><stop offset="1" stop-color="#2c4f6e"/></linearGradient>
-        <linearGradient id="sdLit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#f5b13c"/></linearGradient>
-        <linearGradient id="sdPod" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07552"/><stop offset="1" stop-color="#8a5436"/></linearGradient>
-        <linearGradient id="sdLobby" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a0"/><stop offset="1" stop-color="#d9a75a"/></linearGradient>
-        <linearGradient id="sdFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(16,185,129,.10)"/><stop offset="1" stop-color="rgba(16,185,129,.28)"/></linearGradient>
-        <radialGradient id="sdShadow"><stop offset="0" stop-color="rgba(0,0,0,.28)"/><stop offset="1" stop-color="rgba(0,0,0,0)"/></radialGradient>
-        <filter id="sdGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation=".9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      </defs>
-      <rect x="0" y="0" width="${W}" height="${base}" rx="6" fill="url(#sdSky)"/>
-      <g class="cloud c1" fill="#fff" opacity=".85"><ellipse cx="22" cy="20" rx="13" ry="5"/><ellipse cx="31" cy="17" rx="8" ry="5"/></g><g class="cloud c2" fill="#fff" opacity=".8"><ellipse cx="176" cy="30" rx="11" ry="4.5"/><ellipse cx="183" cy="27" rx="7" ry="4.5"/></g>
-      <ellipse cx="${(AX + BX + BW) / 2}" cy="${base + 1}" rx="${(BX + BW - AX) / 2 + 22}" ry="4" fill="url(#sdShadow)"/>
-      <!-- tower A -->
-      <rect x="${AX + AW}" y="${top + 2}" width="${AS}" height="${podTop - top - 2}" fill="url(#sdSide)"/>
-      <rect x="${AX}" y="${top}" width="${AW}" height="${podTop - top}" fill="url(#sdWall)"/>${wa}
-      <rect x="${AX - 2}" y="${top}" width="4" height="${podTop - top}" fill="url(#sdFin)"/><rect x="${AX + AW - 2}" y="${top}" width="4" height="${podTop - top}" fill="url(#sdFin)"/>
-      <rect x="${AX + 22}" y="${top}" width="4.4" height="${podTop - top}" fill="#5f6d7a"/><rect x="${AX + 23.4}" y="${top}" width="1.6" height="${podTop - top}" fill="#7d8b98"/>
-      <path d="M${AX + 3} ${top} V${crownA} H${AX + AW - 3} V${top}" fill="none" stroke="#f7f9fb" stroke-width="3.2"/><path d="M${AX + 3} ${top} V${crownA} H${AX + AW - 3}" fill="none" stroke="#cfd6dd" stroke-width=".6"/>
-      <rect x="${AX + 12}" y="${crownA - 4}" width="${AW - 24}" height="4" fill="#f7f9fb" stroke="#cfd6dd" stroke-width=".5"/>
-      <!-- tower B (ours) -->
-      <rect x="${BX + BW}" y="${top + 2}" width="${BS}" height="${podTop - top - 2}" fill="url(#sdSide)"/>
-      <rect x="${BX}" y="${top}" width="${BW}" height="${podTop - top}" fill="url(#sdWall)"/>
-      <rect x="${BX}" y="${podTop - frac * (podTop - top)}" width="${BW}" height="${frac * (podTop - top)}" fill="url(#sdFill)" class="fill"/>${wb}
-      <rect x="${BX - 4}" y="${top + 4}" width="4" height="${podTop - top - 4}" fill="#56636f" opacity=".6"/><rect x="${BX + BW - 2}" y="${top}" width="4" height="${podTop - top}" fill="url(#sdFin)"/>
-      <rect x="${BX + 23}" y="${top}" width="5" height="${podTop - top}" fill="#5f6d7a"/><rect x="${BX + 24.6}" y="${top}" width="1.8" height="${podTop - top}" fill="#7d8b98"/>
-      <path d="M${BX + 3} ${top} V${crownB} H${BX + BW - 3} V${top}" fill="none" stroke="#f7f9fb" stroke-width="3"/><path d="M${BX + 3} ${top} V${crownB} H${BX + BW - 3}" fill="none" stroke="#cfd6dd" stroke-width=".6"/>
-      ${slabs}${rails}
-      <rect x="${BX + BW - 2}" y="${podTop - 6 * fh}" width="${BS + 2}" height="${6 * fh}" fill="#9a5f3f" opacity=".9"/>
-      <!-- podium -->
-      <rect x="${AX - 8}" y="${podTop}" width="${BX + BW - AX + 16 + BS}" height="${POD * fh}" fill="url(#sdPod)"/>${louv}
-      <rect x="${AX - 8}" y="${base - 6}" width="${BX + BW - AX + 16 + BS}" height="6" fill="#33424f"/>
-      <rect x="${(AX + BX + BW) / 2 - 12}" y="${base - 6}" width="24" height="6" fill="url(#sdLobby)"/>
-      <rect x="${AX - 9}" y="${podTop - 1.6}" width="${BX + BW - AX + 18 + BS}" height="2" rx="1" fill="#3fbf7f"/>
-      <rect x="0" y="${base}" width="${W}" height="${G}" fill="#9aa3ab"/><rect x="0" y="${base}" width="${W}" height="2.4" fill="#5fae72"/>
-      <rect x="0" y="${base + 8}" width="${W}" height=".8" fill="#e8eaec" stroke-dasharray="6 5"/>
-      ${palm(AX - 20, 22)}${palm(AX - 12, 17)}${palm(BX + BW + 20, 24)}${palm(BX + BW + 30, 18)}
-      <text x="${AX + AW / 2}" y="${crownA - 7}" text-anchor="middle" class="lvl">A</text><text x="${BX + BW / 2}" y="${crownB - 3}" text-anchor="middle" class="lvl b">B</text>
-      <line x1="${BX + BW + BS + 1}" y1="${myY}" x2="${BX + BW + BS + 9}" y2="${myY}" class="ptr"/><text x="${BX + BW + BS + 11}" y="${myY + 2.3}" class="you">17th · B-1703</text>
-      ${done ? `<text x="${BX + BW / 2}" y="${crownB - 10}" text-anchor="middle" class="key">🔑</text>` : craneSVG(AX - 28, crownA - 10, base, BX + 30 - (AX - 28), 26)}
-    </svg><div class="bpct">${(frac * 100).toFixed(1)}%</div></div>`; }
+  // "towards owning your home": the real Sai Divine picture. The part of the building already paid for is in full colour,
+  // the rest is faded; B-1703 is marked on the 17th floor of Wing B (right tower), and the crane works until it's all paid.
+  function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0)); const done = frac >= 0.999;
+    const TOP = 14, BOT = 93, cut = TOP + (1 - frac) * (BOT - TOP);          // % of the picture height: roof line .. ground line
+    return `<div class="bldw photo${done ? " done" : ""}" title="${(frac * 100).toFixed(1)}% of the house paid">
+      <div class="bph"><img src="sai_divine.jpg" alt="" class="bph-dim"><img src="sai_divine.jpg" alt="Sai Divine" class="bph-col" style="clip-path:inset(${cut}% 0 0 0)">
+        <div class="bph-line" style="top:${cut}%"></div>
+        <svg viewBox="0 0 190 265" class="bld bph-over" aria-hidden="true">
+          <circle cx="135" cy="104" r="7" class="bph-ring"/><circle cx="135" cy="104" r="3" class="bph-dot"/>
+          <rect x="141" y="96" width="44" height="13" rx="6.5" class="bph-tag"/><text x="163" y="105" text-anchor="middle" class="bph-txt">B-1703</text>
+          ${done ? `<text x="140" y="48" text-anchor="middle" class="key" style="font-size:20px">🔑</text>` : craneSVG(14, 26, 247, 118, 16)}
+        </svg></div></div>`; }
   let GOAL_LAST = null;
   function goalWatch(paid){ let last = GOAL_LAST; if (last == null) { try { const v = sessionStorage.getItem("loan_goal_last"); last = v == null ? null : +v; } catch(e){} }
     GOAL_LAST = paid; try { sessionStorage.setItem("loan_goal_last", paid); } catch(e){}
