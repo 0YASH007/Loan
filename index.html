@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f7f4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Home Loan EMI Tracker</title>
-<meta name="build" content="loan-2026-12-10-f">
+<meta name="build" content="loan-2026-12-10-g">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -1020,13 +1020,10 @@
           <g class="c-load"><path d="M${mx + jl * .45} ${ty + 30}l-1.6 2.6h3.2z" class="c-hook"/><path d="M${mx + jl * .45} ${ty + 32.6}L${mx + jl * .45 - 6} ${ty + 36}M${mx + jl * .45} ${ty + 32.6}L${mx + jl * .45 + 6} ${ty + 36}" class="c-sling"/>
             <rect x="${mx + jl * .45 - 8}" y="${ty + 36}" width="16" height="1.6" class="c-beam"/><rect x="${mx + jl * .45 - 8}" y="${ty + 37.8}" width="16" height="1.6" class="c-beam"/><rect x="${mx + jl * .45 - 8}" y="${ty + 39.6}" width="16" height="1.6" class="c-beam"/></g></g>
       </g></g>`; }
-  // "towards owning your home": the real Sai Divine picture. The part of the building already paid for is in full colour,
-  // the rest is faded; B-1703 is marked on the 17th floor of Wing B (right tower), and the crane works until it's all paid.
+  // "towards owning your home": the real Sai Divine picture (no progress shading on it); B-1703 is marked on the 17th floor of Wing B (right tower), and the crane works until it's all paid.
   function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0)); const done = frac >= 0.999;
-    const TOP = 14, BOT = 93, cut = TOP + (1 - frac) * (BOT - TOP);          // % of the picture height: roof line .. ground line
     return `<div class="bldw photo${done ? " done" : ""}" title="${(frac * 100).toFixed(1)}% of the house paid">
-      <div class="bph"><img src="sai_divine.png" alt="" class="bph-dim"><img src="sai_divine.png" alt="Sai Divine" class="bph-col" style="clip-path:inset(${cut}% 0 0 0)">
-        <div class="bph-line" style="top:${cut}%"></div>
+      <div class="bph"><img src="sai_divine.png" alt="Sai Divine">
         <svg viewBox="0 0 190 265" class="bld bph-over" aria-hidden="true">
           <circle cx="135" cy="104" r="7" class="bph-ring"/><circle cx="135" cy="104" r="3" class="bph-dot"/>
           <rect x="141" y="96" width="44" height="13" rx="6.5" class="bph-tag"/><text x="163" y="105" text-anchor="middle" class="bph-txt">B-1703</text>
