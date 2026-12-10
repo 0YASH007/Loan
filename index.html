@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f7f4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Home Loan EMI Tracker</title>
-<meta name="build" content="loan-2026-12-10-e">
+<meta name="build" content="loan-2026-12-10-f">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -245,11 +245,12 @@
   .bld .lawn{fill:#34d399}.bld .tree circle{fill:#10b981}.bld .ptr{stroke:#10b981;stroke-width:.8;stroke-dasharray:2 1.4}
   .bld .lvl{font:700 5.5px sans-serif;fill:rgba(127,140,170,.9)}
   /* the real building picture */
-  .bldw.photo .bph{position:relative;border-radius:10px;overflow:hidden;line-height:0;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+  .bldw.photo .bph{position:relative;line-height:0}
+
   .bph img{width:100%;height:auto;display:block}
-  .bph-dim{filter:grayscale(1) brightness(1.08) contrast(.75) opacity(.75)}
+  .bph-dim{filter:grayscale(1) brightness(1.1) contrast(.75) opacity(.55)}
   .bph-col{position:absolute;inset:0;transition:clip-path 1.6s cubic-bezier(.2,.9,.3,1)}
-  .bph-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#10b981,transparent);box-shadow:0 0 10px #10b981;transition:top 1.6s cubic-bezier(.2,.9,.3,1)}
+  .bph-line{position:absolute;left:12%;right:8%;height:2px;background:linear-gradient(90deg,transparent,#10b981,transparent);box-shadow:0 0 10px #10b981;transition:top 1.6s cubic-bezier(.2,.9,.3,1)}
   .bldw.done .bph-line{display:none}
   .bph-over{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
   .bph-ring{fill:none;stroke:#10b981;stroke-width:1.6;transform-origin:135px 104px;animation:bphPing 1.8s ease-out infinite}
@@ -1024,7 +1025,7 @@
   function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0)); const done = frac >= 0.999;
     const TOP = 14, BOT = 93, cut = TOP + (1 - frac) * (BOT - TOP);          // % of the picture height: roof line .. ground line
     return `<div class="bldw photo${done ? " done" : ""}" title="${(frac * 100).toFixed(1)}% of the house paid">
-      <div class="bph"><img src="sai_divine.jpg" alt="" class="bph-dim"><img src="sai_divine.jpg" alt="Sai Divine" class="bph-col" style="clip-path:inset(${cut}% 0 0 0)">
+      <div class="bph"><img src="sai_divine.png" alt="" class="bph-dim"><img src="sai_divine.png" alt="Sai Divine" class="bph-col" style="clip-path:inset(${cut}% 0 0 0)">
         <div class="bph-line" style="top:${cut}%"></div>
         <svg viewBox="0 0 190 265" class="bld bph-over" aria-hidden="true">
           <circle cx="135" cy="104" r="7" class="bph-ring"/><circle cx="135" cy="104" r="3" class="bph-dot"/>
