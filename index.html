@@ -205,6 +205,33 @@
   .flatonly{margin-top:14px;border:1px solid var(--line);border-radius:16px;padding:12px 14px}.flatonly:empty{display:none}
   .fo-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;justify-content:space-between}.fo-head span{font-size:12px;color:var(--muted)}
   .fo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:10px}.fo-grid .k{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.fo-grid .v{font-size:24px;font-weight:800}.fo-grid .s{font-size:12.5px;color:var(--muted)}
+  /* home-goal animation */
+  .hgoal{position:relative}
+  .bldw{float:right;width:86px;margin:-4px -6px 0 6px;position:relative;text-align:center}
+  .hgoal .v{white-space:nowrap;font-size:clamp(20px,2.1vw,28px)!important}.hgoal .v span{display:block;white-space:normal}
+  .bld{width:100%;height:auto;display:block;overflow:visible}
+  .bld .body{fill:rgba(127,140,170,.16);stroke:rgba(127,140,170,.4)}
+  .bld .fill{fill:rgba(16,185,129,.18);transition:all 1.2s ease}
+  .bld .w{fill:rgba(127,140,170,.35)}
+  .bld .w.on{fill:#fbbf24;animation:tw 3.2s ease-in-out infinite}
+  .bld .w.mine{fill:#10b981;animation:mine 1.6s ease-in-out infinite!important}
+  .bld .ground{stroke:rgba(127,140,170,.55);stroke-width:2}
+  .bld .you{font:700 7px sans-serif;fill:#10b981}
+  .bld .crane line{stroke:#f59e0b;stroke-width:2}.bld .crane .rope{stroke-width:1}.bld .crane .block{fill:#f59e0b}
+  .bld .arm{animation:swing 4s ease-in-out infinite}
+  .bld .cloud{fill:rgba(127,140,170,.22)}.bld .c1{animation:drift 16s linear infinite}.bld .c2{animation:drift 22s linear infinite reverse}
+  .bld .key{font-size:14px;animation:mine 1.6s ease-in-out infinite}
+  .bpct{font:800 13px/1 sans-serif;color:#10b981;margin-top:2px}
+  .bldw.done .body{fill:rgba(16,185,129,.25)}
+  @keyframes tw{0%,100%{opacity:1}50%{opacity:.55}}
+  @keyframes mine{0%,100%{opacity:1;filter:none}50%{opacity:.6;filter:drop-shadow(0 0 3px #10b981)}}
+  @keyframes swing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+  @keyframes drift{from{transform:translateX(-20px)}to{transform:translateX(20px)}}
+  .hgoal.pop{animation:pop .7s ease}@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.035)}100%{transform:scale(1)}}
+  .plus{position:absolute;right:20px;top:40px;font:800 20px sans-serif;color:#10b981;pointer-events:none;animation:up 2.2s ease-out forwards}
+  @keyframes up{0%{opacity:0;transform:translateY(10px)}15%{opacity:1}100%{opacity:0;transform:translateY(-60px)}}
+  .confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999}
+  @media (prefers-reduced-motion: reduce){.bld *{animation:none!important}}
 </style>
 </head>
 <body>
@@ -517,8 +544,9 @@
     const sanc = num(ln.sanctioned), disbTot = L.disb.reduce((a, d) => a + num(d.amount), 0) || sanc, repaidPct = disbTot ? Math.min(100, prinPaid / disbTot * 100) : 0;
     const H = HSUM && HSUM.totalCost ? HSUM : null, DD = demDue();
     $("tgt").hidden = false;
+    if (H) setTimeout(() => goalWatch(H.paid), 60);
     $("tgt").innerHTML =
-      (H ? `<div><div class="k">🎯 House cost target</div><div class="v num">${inr(H.paid)} <span style="font-size:15px;color:#6b7280">of ${inr(H.totalCost)}</span></div>
+      (H ? `<div class="hgoal"><div class="k">🎯 House cost target</div>${buildingSVG(H.paid / H.totalCost)}<div class="v num">${inr(H.paid)} <span style="font-size:15px;color:#6b7280">of ${inr(H.totalCost)}</span></div>
         <div class="bar"><i style="width:${Math.min(100, H.paid / H.totalCost * 100)}%"></i></div>
         <div class="s">${(H.paid / H.totalCost * 100).toFixed(1)}% paid · <b>${inr(H.left)}</b> still to pay${H.cc ? ` · CC ${inr(H.cc)} kept aside` : ""}</div>
         ${DD.own + DD.bank ? `<div class="s">Builder demand pending now: <b>${inr(DD.own + DD.bank)}</b> (you ${inr(DD.own)} · bank ${inr(DD.bank)})</div>` : ""}</div>
@@ -803,6 +831,33 @@
     if (x) { x.pending = false; x.date = x.date || today(); commit(`Marked <b>${esc(x.desc)}</b> as paid.`); } });
 
   // ---------- actions ----------
+  // ---------- "towards owning your home" animation: a 17-floor tower lights up as you pay; payments get a celebration ----------
+  function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0)); const F = 17, lit = Math.round(frac * F * 4), W = 132, H = 150, fh = 7, top = H - 12 - F * fh, done = frac >= 0.999;
+    let win = "", n = 0;
+    for (let f = 0; f < F; f++) for (let c = 0; c < 4; c++) { const on = n < lit, mine = f === F - 1 && c === 2, y = H - 12 - (f + 1) * fh + 2, x = 40 + c * 13;
+      win += `<rect x="${x}" y="${y}" width="8" height="4" rx="1" class="w${on ? " on" : ""}${mine ? " mine" : ""}" style="animation-delay:${((f * 7 + c * 3) % 23) / 10}s"/>`; n++; }
+    return `<div class="bldw${done ? " done" : ""}" title="${(frac * 100).toFixed(1)}% of the house paid"><svg viewBox="0 0 ${W} ${H}" class="bld" aria-hidden="true">
+      <g class="cloud c1"><ellipse cx="18" cy="24" rx="12" ry="5"/><ellipse cx="26" cy="21" rx="8" ry="5"/></g><g class="cloud c2"><ellipse cx="112" cy="40" rx="10" ry="4"/><ellipse cx="118" cy="37" rx="6" ry="4"/></g>
+      <rect x="34" y="${top}" width="64" height="${F * fh}" rx="3" class="body"/>
+      <rect x="34" y="${H - 12 - frac * F * fh}" width="64" height="${frac * F * fh}" rx="3" class="fill"/>
+      ${win}
+      ${done ? `<text x="66" y="${top - 6}" text-anchor="middle" class="key">🔑</text>` : `<g class="crane"><line x1="104" y1="${top - 14}" x2="104" y2="${H - 12}"/><g class="arm" style="transform-origin:104px ${top - 14}px"><line x1="70" y1="${top - 14}" x2="120" y2="${top - 14}"/><line x1="78" y1="${top - 14}" x2="78" y2="${top - 4}" class="rope"/><rect x="74" y="${top - 4}" width="8" height="4" class="block"/></g></g>`}
+      <line x1="6" y1="${H - 12}" x2="${W - 6}" y2="${H - 12}" class="ground"/>
+      <text x="${40 + 2 * 13 + 4}" y="${top - 2}" text-anchor="middle" class="you">1703</text>
+    </svg><div class="bpct">${(frac * 100).toFixed(1)}%</div></div>`; }
+  let GOAL_LAST = null;
+  function goalWatch(paid){ let last = GOAL_LAST; if (last == null) { try { const v = sessionStorage.getItem("loan_goal_last"); last = v == null ? null : +v; } catch(e){} }
+    GOAL_LAST = paid; try { sessionStorage.setItem("loan_goal_last", paid); } catch(e){}
+    if (last != null && paid - last >= 1 && !document.body.classList.contains("ro")) goalCelebrate(paid - last); }
+  function goalCelebrate(delta){ if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = document.querySelector(".hgoal"); if (box) { box.classList.remove("pop"); void box.offsetWidth; box.classList.add("pop");
+      const t = document.createElement("div"); t.className = "plus"; t.textContent = "+" + inr(delta); box.appendChild(t); setTimeout(() => t.remove(), 2200); }
+    const cv = document.createElement("canvas"); cv.className = "confetti"; document.body.appendChild(cv); const x = cv.getContext("2d"), dpr = devicePixelRatio || 1;
+    cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; x.scale(dpr, dpr);
+    const r = box ? box.getBoundingClientRect() : { left: innerWidth / 2, top: 120, width: 0 }, ox = r.left + r.width / 2, oy = r.top + 60, cols = ["#10b981", "#f59e0b", "#3b82f6", "#ef4444", "#a855f7", "#14b8a6"];
+    const P = Array.from({ length: 140 }, () => ({ x: ox, y: oy, vx: (Math.random() - .5) * 11, vy: -Math.random() * 11 - 3, s: 4 + Math.random() * 5, a: Math.random() * 6, va: (Math.random() - .5) * .4, c: cols[Math.random() * cols.length | 0] }));
+    let fr = 0; (function tick(){ x.clearRect(0, 0, innerWidth, innerHeight); P.forEach(p => { p.vy += .32; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore(); });
+      if (++fr < 150) requestAnimationFrame(tick); else cv.remove(); })(); }
   function commit(msg){ lsSave(); CLOUD.save(); render(); if (msg) toast(msg); }
   $("pDate").value = today();
   // Enter in a form box = press that form's main button (Add payment / Add / Save …)
