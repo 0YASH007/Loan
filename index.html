@@ -217,7 +217,12 @@
   .bld .w.mine{fill:#10b981;animation:mine 1.6s ease-in-out infinite!important}
   .bld .ground{stroke:rgba(127,140,170,.55);stroke-width:2}
   .bld .you{font:700 6.5px sans-serif;fill:#10b981}
-  .bld .pod{fill:rgba(127,140,170,.26);stroke:rgba(127,140,170,.45)}.bld .pk{fill:rgba(60,70,90,.35)}
+  .bld .ta,.bld .tb{fill:#f4f6f8;stroke:#c9d2db;stroke-width:.6}
+  .bld .fin{fill:#9aa6b2}.bld .gap{fill:#5c6b79;opacity:.55}
+  .bld .crown{fill:none;stroke:#e9edf1;stroke-width:3}.bld .crown2{fill:#e9edf1}
+  .bld .wa{fill:#8fa3b6;opacity:.75}
+  .bld .pod{fill:#a0694a;stroke:#7d4f36;stroke-width:.6}.bld .pk{fill:rgba(40,22,12,.45)}
+  .bld .lvl.b{fill:#10b981}
   .bld .lawn{fill:#34d399}.bld .tree circle{fill:#10b981}.bld .ptr{stroke:#10b981;stroke-width:.8;stroke-dasharray:2 1.4}
   .bld .lvl{font:700 5.5px sans-serif;fill:rgba(127,140,170,.9)}
   .bld .crane line{stroke:#f59e0b;stroke-width:2}.bld .crane .rope{stroke-width:1}.bld .crane .block{fill:#f59e0b}
@@ -937,27 +942,42 @@
     if (x) { x.pending = false; x.date = x.date || today(); commit(`Marked <b>${esc(x.desc)}</b> as paid.`); } });
 
   // ---------- actions ----------
-  // ---------- "towards owning your home" animation: a 20-floor building (floors 1–3 are the podium), flat 1703 on the 17th floor; windows light up as you pay ----------
+  // ---------- "towards owning your home" animation: Sai Divine — two white towers (A left, B right) with grey fins and open crowns
+  //            on a 3-floor brown podium; 20 floors in all. Wing B's windows light up as the house is paid; flat B-1703 glows on the 17th floor ----------
   function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0));
-    const FLOORS = 20, POD = 3, MYF = 17, TF = FLOORS - POD, fh = 6.4, W = 154, G = 14, H = G + FLOORS * fh + 30, base = H - G;
+    const FLOORS = 20, POD = 3, MYF = 17, TF = FLOORS - POD, fh = 6.2, W = 196, G = 12, H = G + FLOORS * fh + 34, base = H - G;
     const podTop = base - POD * fh, top = base - FLOORS * fh, lit = Math.round(frac * TF * 4), done = frac >= 0.999;
-    let win = "", n = 0, park = "";
-    for (let f = POD; f < FLOORS; f++) for (let c = 0; c < 4; c++) { const on = n < lit, mine = f === MYF - 1 && c === 2, y = base - (f + 1) * fh + 1.8, x = 40 + c * 13;
-      win += `<rect x="${x}" y="${y}" width="8" height="3.4" rx=".8" class="w${on ? " on" : ""}${mine ? " mine" : ""}" style="animation-delay:${((f * 7 + c * 3) % 23) / 10}s"/>`; n++; }
-    for (let f = 0; f < POD; f++) for (let c = 0; c < 6; c++) park += `<rect x="${28 + c * 13}" y="${base - (f + 1) * fh + 1.6}" width="9" height="3.2" rx=".6" class="pk"/>`;
-    const myY = base - MYF * fh + 3.5;
+    const AX = 40, AW = 46, BX = 90, BW = 50;                       // tower A (left) and tower B (right, ours)
+    let wa = "", wb = "", pk = "", n = 0;
+    for (let f = POD; f < FLOORS; f++) { const y = base - (f + 1) * fh + 1.7;
+      for (let c = 0; c < 3; c++) wa += `<rect x="${AX + 6 + c * 13}" y="${y}" width="9" height="3.2" rx=".6" class="wa"/>`;
+      for (let c = 0; c < 4; c++) { const on = n < lit, mine = f === MYF - 1 && c === 1;
+        wb += `<rect x="${BX + 5 + c * 11}" y="${y}" width="8" height="3.2" rx=".6" class="w${on ? " on" : ""}${mine ? " mine" : ""}" style="animation-delay:${((f * 7 + c * 3) % 23) / 10}s"/>`; n++; } }
+    for (let f = 0; f < POD; f++) for (let c = 0; c < 8; c++) pk += `<rect x="${AX - 1 + c * 12.6}" y="${base - (f + 1) * fh + 1.6}" width="9" height="3" rx=".5" class="pk"/>`;
+    const myY = base - MYF * fh + 3.3, crownA = top - 14, crownB = top - 8;
     return `<div class="bldw${done ? " done" : ""}" title="${(frac * 100).toFixed(1)}% of the house paid"><svg viewBox="0 0 ${W} ${H}" class="bld" aria-hidden="true">
-      <g class="cloud c1"><ellipse cx="18" cy="22" rx="12" ry="5"/><ellipse cx="26" cy="19" rx="8" ry="5"/></g><g class="cloud c2"><ellipse cx="114" cy="40" rx="10" ry="4"/><ellipse cx="120" cy="37" rx="6" ry="4"/></g>
-      <rect x="34" y="${top}" width="64" height="${podTop - top}" rx="3" class="body"/>
-      <rect x="34" y="${podTop - frac * (podTop - top)}" width="64" height="${frac * (podTop - top)}" rx="3" class="fill"/>
-      <rect x="22" y="${podTop}" width="88" height="${POD * fh}" rx="2" class="pod"/>
-      <rect x="22" y="${podTop - 1.6}" width="88" height="1.8" rx=".9" class="lawn"/>
-      <g class="tree"><circle cx="27" cy="${podTop - 3.6}" r="2.6"/><circle cx="105" cy="${podTop - 3.6}" r="2.6"/></g>
-      ${park}${win}
-      <line x1="99" y1="${myY}" x2="112" y2="${myY}" class="ptr"/><text x="114" y="${myY + 2.4}" class="you">17th · 1703</text>
-      <text x="16" y="${podTop + POD * fh / 2 + 2}" text-anchor="end" class="lvl">P</text>
-      ${done ? `<text x="66" y="${top - 6}" text-anchor="middle" class="key">🔑</text>` : `<g class="crane"><line x1="104" y1="${top - 14}" x2="104" y2="${podTop - 2}"/><g class="arm" style="transform-origin:104px ${top - 14}px"><line x1="70" y1="${top - 14}" x2="122" y2="${top - 14}"/><line x1="86" y1="${top - 14}" x2="86" y2="${top - 4}" class="rope"/><rect x="83" y="${top - 4}" width="6" height="4" class="block"/></g></g>`}
-      <line x1="6" y1="${base}" x2="${W - 6}" y2="${base}" class="ground"/>    </svg><div class="bpct">${(frac * 100).toFixed(1)}%</div></div>`; }
+      <g class="cloud c1"><ellipse cx="16" cy="18" rx="11" ry="4.5"/><ellipse cx="24" cy="15" rx="7" ry="4.5"/></g><g class="cloud c2"><ellipse cx="170" cy="30" rx="10" ry="4"/><ellipse cx="176" cy="27" rx="6" ry="4"/></g>
+      <!-- tower A (left, taller crown) -->
+      <rect x="${AX}" y="${top}" width="${AW}" height="${podTop - top}" class="ta"/>
+      <path d="M${AX + 4} ${top} V${crownA} H${AX + AW - 4} V${top}" class="crown"/><rect x="${AX + 10}" y="${crownA - 3}" width="${AW - 20}" height="3" class="crown2"/>
+      <rect x="${AX}" y="${top}" width="4" height="${podTop - top}" class="fin"/><rect x="${AX + AW - 4}" y="${top}" width="4" height="${podTop - top}" class="fin"/>
+      ${wa}
+      <!-- tower B (right, ours) -->
+      <rect x="${BX}" y="${top}" width="${BW}" height="${podTop - top}" class="tb"/>
+      <rect x="${BX}" y="${podTop - frac * (podTop - top)}" width="${BW}" height="${frac * (podTop - top)}" class="fill"/>
+      <path d="M${BX + 3} ${top} V${crownB} H${BX + BW - 3} V${top}" class="crown"/>
+      <rect x="${BX + BW - 4}" y="${top}" width="4" height="${podTop - top}" class="fin"/><rect x="${BX - 4}" y="${top + 6}" width="4" height="${podTop - top - 6}" class="gap"/>
+      ${wb}
+      <!-- podium -->
+      <rect x="${AX - 4}" y="${podTop}" width="${BX + BW - AX + 8}" height="${POD * fh}" class="pod"/>
+      <rect x="${AX - 4}" y="${podTop - 1.4}" width="${BX + BW - AX + 8}" height="1.6" rx=".8" class="lawn"/>
+      ${pk}
+      <g class="tree"><circle cx="${AX - 8}" cy="${base - 5}" r="4"/><circle cx="${AX - 26}" cy="${base - 3}" r="3"/><circle cx="${BX + BW + 9}" cy="${base - 6}" r="4.5"/></g>
+      <text x="${AX + AW / 2}" y="${crownA - 5}" text-anchor="middle" class="lvl">A</text><text x="${BX + BW / 2}" y="${crownB - 3}" text-anchor="middle" class="lvl b">B</text>
+      <line x1="${BX + BW + 1}" y1="${myY}" x2="${BX + BW + 10}" y2="${myY}" class="ptr"/><text x="${BX + BW + 12}" y="${myY + 2.3}" class="you">17th · B-1703</text>
+      ${done ? `<text x="${BX + BW / 2}" y="${crownB - 9}" text-anchor="middle" class="key">🔑</text>` : `<g class="crane"><line x1="${AX - 16}" y1="${crownA - 6}" x2="${AX - 16}" y2="${base}"/><g class="arm" style="transform-origin:${AX - 16}px ${crownA - 6}px"><line x1="6" y1="${crownA - 6}" x2="${BX + 24}" y2="${crownA - 6}"/><line x1="${BX + 18}" y1="${crownA - 6}" x2="${BX + 18}" y2="${crownB - 12}" class="rope"/><rect x="${BX + 15}" y="${crownB - 12}" width="6" height="4" class="block"/></g></g>`}
+      <line x1="4" y1="${base}" x2="${W - 4}" y2="${base}" class="ground"/>
+    </svg><div class="bpct">${(frac * 100).toFixed(1)}%</div></div>`; }
   let GOAL_LAST = null;
   function goalWatch(paid){ let last = GOAL_LAST; if (last == null) { try { const v = sessionStorage.getItem("loan_goal_last"); last = v == null ? null : +v; } catch(e){} }
     GOAL_LAST = paid; try { sessionStorage.setItem("loan_goal_last", paid); } catch(e){}
