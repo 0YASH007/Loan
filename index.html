@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f7f4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Home Loan EMI Tracker</title>
-<meta name="build" content="loan-2026-12-10-b">
+<meta name="build" content="loan-2026-12-10-c">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -243,6 +243,24 @@
   .bld .lvl.b{fill:#10b981}
   .bld .lawn{fill:#34d399}.bld .tree circle{fill:#10b981}.bld .ptr{stroke:#10b981;stroke-width:.8;stroke-dasharray:2 1.4}
   .bld .lvl{font:700 5.5px sans-serif;fill:rgba(127,140,170,.9)}
+  /* realistic tower crane */
+  .bld .c-chord{fill:none;stroke:#e8a317;stroke-width:1.1;stroke-linejoin:round}
+  .bld .c-lace{fill:none;stroke:#e8a317;stroke-width:.55;opacity:.95}
+  .bld .c-base{fill:#5b6570}.bld .c-ring{fill:#3d4650}.bld .c-cab{fill:#f2b632;stroke:#b37a0c;stroke-width:.4}.bld .c-glass{fill:#9fd0f0}
+  .bld .c-weight{fill:#8a939c;stroke:#5b6570;stroke-width:.4}.bld .c-wline{fill:#5b6570}
+  .bld .c-tie{stroke:#4b5560;stroke-width:.45;fill:none}.bld .c-rope{stroke:#3b4450;stroke-width:.4}
+  .bld .c-hook{fill:#2f3740}.bld .c-sling{stroke:#3b4450;stroke-width:.4;fill:none}.bld .c-beam{fill:#6d7a86;stroke:#4b5560;stroke-width:.3}
+  .bld .c-light{fill:#ff4d4d;animation:cBlink 1.6s steps(1) infinite}
+  .bld .c-slew{animation:cSlew 16s ease-in-out infinite}
+  .bld .c-trolley{animation:cTrolley 8s ease-in-out infinite}
+  .bld .c-hoist{animation:cHoist 8s ease-in-out infinite}
+  .bld .c-load{animation:cLoad 8s ease-in-out infinite}
+  @keyframes cBlink{0%{opacity:1}50%{opacity:.15}}
+  @keyframes cSlew{0%,100%{transform:scaleX(1)}45%{transform:scaleX(1)}60%{transform:scaleX(.55) skewY(1deg)}75%{transform:scaleX(.55) skewY(1deg)}90%{transform:scaleX(1)}}
+  @keyframes cTrolley{0%,100%{transform:translateX(-14px)}40%,60%{transform:translateX(14px)}}
+  @keyframes cHoist{0%,100%{transform:scaleY(1)}20%,30%{transform:scaleY(.45)}70%,80%{transform:scaleY(1.25)}}
+  @keyframes cLoad{0%,100%{transform:translateY(0)}20%,30%{transform:translateY(-15.4px)}70%,80%{transform:translateY(7px)}}
+  @media (prefers-reduced-motion:reduce){.bld .c-slew,.bld .c-trolley,.bld .c-hoist,.bld .c-load,.bld .c-light{animation:none}}
   .bld .crane line{stroke:#f59e0b;stroke-width:2}.bld .crane .rope{stroke-width:1}.bld .crane .block{fill:#f59e0b}
   .bld .arm{animation:swing 4s ease-in-out infinite}
   .bld .cloud{fill:rgba(127,140,170,.22)}.bld .c1{animation:drift 16s linear infinite}.bld .c2{animation:drift 22s linear infinite reverse}
@@ -963,10 +981,34 @@
   // ---------- "towards owning your home" animation: Sai Divine, drawn realistically — two white towers (A left, B right) with
   //            grey fins, glass, floor slabs and open crowns on a 3-floor brown podium; 20 floors. Wing B's flats light up as the
   //            house is paid; flat B-1703 glows on the 17th floor ----------
+  // a realistic tower crane: lattice mast and jib, cab, counter-jib with counterweights, apex with tie cables,
+  // a trolley running along the jib and a hook lowering / lifting a bundle of steel; the jib slowly slews
+  function craneSVG(mx, ty, by, jl, cl){
+    const mw = 5, lat = [], jibs = [], cjs = [];
+    for (let y = by; y > ty + 4; y -= 6) lat.push(`M${mx - mw / 2} ${y}L${mx + mw / 2} ${y - 6}M${mx + mw / 2} ${y}L${mx - mw / 2} ${y - 6}`);
+    for (let x = mx + 4; x < mx + jl - 3; x += 5) jibs.push(`M${x} ${ty}L${x + 2.5} ${ty - 3.4}L${x + 5} ${ty}`);
+    for (let x = mx - 4; x > mx - cl + 3; x -= 5) cjs.push(`M${x} ${ty}L${x - 2.5} ${ty - 2.6}L${x - 5} ${ty}`);
+    return `<g class="crane2">
+      <path d="M${mx - mw / 2} ${by}V${ty + 2}M${mx + mw / 2} ${by}V${ty + 2}" class="c-chord"/><path d="${lat.join("")}" class="c-lace"/>
+      <rect x="${mx - mw / 2 - 2}" y="${by - 2}" width="${mw + 4}" height="2" class="c-base"/>
+      <g class="c-slew" style="transform-origin:${mx}px ${ty}px">
+        <rect x="${mx - 4}" y="${ty - 1}" width="8" height="4" rx="1" class="c-ring"/>
+        <rect x="${mx + 2.5}" y="${ty + 1.5}" width="6" height="5" rx="1" class="c-cab"/><rect x="${mx + 5.5}" y="${ty + 2.3}" width="2.3" height="2.6" rx=".4" class="c-glass"/>
+        <path d="M${mx + 2} ${ty}H${mx + jl}M${mx + 2} ${ty - 3.4}H${mx + jl - 4}L${mx + jl} ${ty}" class="c-chord"/><path d="${jibs.join("")}" class="c-lace"/>
+        <path d="M${mx - 2} ${ty}H${mx - cl}M${mx - 2} ${ty - 2.6}H${mx - cl + 3}L${mx - cl} ${ty}" class="c-chord"/><path d="${cjs.join("")}" class="c-lace"/>
+        <rect x="${mx - cl + 1}" y="${ty + .4}" width="7" height="5" rx=".6" class="c-weight"/><rect x="${mx - cl + 1}" y="${ty + 2.8}" width="7" height=".5" class="c-wline"/>
+        <path d="M${mx - 2} ${ty - 3}L${mx} ${ty - 13}L${mx + 2} ${ty - 3}" class="c-chord"/>
+        <path d="M${mx} ${ty - 13}L${mx + jl * .62} ${ty - 3.4}M${mx} ${ty - 13}L${mx - cl + 2} ${ty - 2.6}" class="c-tie"/>
+        <circle cx="${mx}" cy="${ty - 13.6}" r=".9" class="c-light"/>
+        <g class="c-trolley"><rect x="${mx + jl * .45 - 2.5}" y="${ty + .2}" width="5" height="1.8" rx=".4" class="c-cab"/>
+          <g class="c-hoist" style="transform-origin:${mx + jl * .45}px ${ty + 2}px"><line x1="${mx + jl * .45 - .7}" y1="${ty + 2}" x2="${mx + jl * .45 - .7}" y2="${ty + 30}" class="c-rope"/><line x1="${mx + jl * .45 + .7}" y1="${ty + 2}" x2="${mx + jl * .45 + .7}" y2="${ty + 30}" class="c-rope"/></g>
+          <g class="c-load"><path d="M${mx + jl * .45} ${ty + 30}l-1.6 2.6h3.2z" class="c-hook"/><path d="M${mx + jl * .45} ${ty + 32.6}L${mx + jl * .45 - 6} ${ty + 36}M${mx + jl * .45} ${ty + 32.6}L${mx + jl * .45 + 6} ${ty + 36}" class="c-sling"/>
+            <rect x="${mx + jl * .45 - 8}" y="${ty + 36}" width="16" height="1.6" class="c-beam"/><rect x="${mx + jl * .45 - 8}" y="${ty + 37.8}" width="16" height="1.6" class="c-beam"/><rect x="${mx + jl * .45 - 8}" y="${ty + 39.6}" width="16" height="1.6" class="c-beam"/></g></g>
+      </g></g>`; }
   function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0));
-    const FLOORS = 20, POD = 3, MYF = 17, TF = FLOORS - POD, fh = 6.4, W = 212, G = 16, H = G + FLOORS * fh + 34, base = H - G;
+    const FLOORS = 20, POD = 3, MYF = 17, TF = FLOORS - POD, fh = 6.4, W = 226, G = 16, H = G + FLOORS * fh + 50, base = H - G;
     const podTop = base - POD * fh, top = base - FLOORS * fh, lit = Math.round(frac * TF * 4), done = frac >= 0.999;
-    const AX = 44, AW = 48, BX = 96, BW = 52, AS = 6, BS = 7;       // towers A and B, with a shaded side face of AS / BS
+    const AX = 58, AW = 48, BX = 110, BW = 52, AS = 6, BS = 7;       // towers A and B, with a shaded side face of AS / BS
     let wa = "", wb = "", slabs = "", n = 0;
     for (let f = POD; f < FLOORS; f++) { const y = base - (f + 1) * fh;
       slabs += `<rect x="${AX}" y="${y + fh - 1.1}" width="${AW}" height="1.1" fill="#fff"/><rect x="${BX}" y="${y + fh - 1.1}" width="${BW}" height="1.1" fill="#fff"/>`;
@@ -1017,7 +1059,7 @@
       ${palm(AX - 20, 22)}${palm(AX - 12, 17)}${palm(BX + BW + 20, 24)}${palm(BX + BW + 30, 18)}
       <text x="${AX + AW / 2}" y="${crownA - 7}" text-anchor="middle" class="lvl">A</text><text x="${BX + BW / 2}" y="${crownB - 3}" text-anchor="middle" class="lvl b">B</text>
       <line x1="${BX + BW + BS + 1}" y1="${myY}" x2="${BX + BW + BS + 9}" y2="${myY}" class="ptr"/><text x="${BX + BW + BS + 11}" y="${myY + 2.3}" class="you">17th · B-1703</text>
-      ${done ? `<text x="${BX + BW / 2}" y="${crownB - 10}" text-anchor="middle" class="key">🔑</text>` : `<g class="crane"><line x1="${AX - 28}" y1="${crownA - 8}" x2="${AX - 28}" y2="${base}"/><g class="arm" style="transform-origin:${AX - 28}px ${crownA - 8}px"><line x1="6" y1="${crownA - 8}" x2="${BX + 26}" y2="${crownA - 8}"/><line x1="${BX + 20}" y1="${crownA - 8}" x2="${BX + 20}" y2="${crownB - 14}" class="rope"/><rect x="${BX + 17}" y="${crownB - 14}" width="6" height="4" class="block"/></g></g>`}
+      ${done ? `<text x="${BX + BW / 2}" y="${crownB - 10}" text-anchor="middle" class="key">🔑</text>` : craneSVG(AX - 28, crownA - 10, base, BX + 30 - (AX - 28), 26)}
     </svg><div class="bpct">${(frac * 100).toFixed(1)}%</div></div>`; }
   let GOAL_LAST = null;
   function goalWatch(paid){ let last = GOAL_LAST; if (last == null) { try { const v = sessionStorage.getItem("loan_goal_last"); last = v == null ? null : +v; } catch(e){} }
