@@ -216,7 +216,10 @@
   .bld .w.on{fill:#fbbf24;animation:tw 3.2s ease-in-out infinite}
   .bld .w.mine{fill:#10b981;animation:mine 1.6s ease-in-out infinite!important}
   .bld .ground{stroke:rgba(127,140,170,.55);stroke-width:2}
-  .bld .you{font:700 7px sans-serif;fill:#10b981}
+  .bld .you{font:700 6.5px sans-serif;fill:#10b981}
+  .bld .pod{fill:rgba(127,140,170,.26);stroke:rgba(127,140,170,.45)}.bld .pk{fill:rgba(60,70,90,.35)}
+  .bld .lawn{fill:#34d399}.bld .tree circle{fill:#10b981}.bld .ptr{stroke:#10b981;stroke-width:.8;stroke-dasharray:2 1.4}
+  .bld .lvl{font:700 5.5px sans-serif;fill:rgba(127,140,170,.9)}
   .bld .crane line{stroke:#f59e0b;stroke-width:2}.bld .crane .rope{stroke-width:1}.bld .crane .block{fill:#f59e0b}
   .bld .arm{animation:swing 4s ease-in-out infinite}
   .bld .cloud{fill:rgba(127,140,170,.22)}.bld .c1{animation:drift 16s linear infinite}.bld .c2{animation:drift 22s linear infinite reverse}
@@ -934,20 +937,27 @@
     if (x) { x.pending = false; x.date = x.date || today(); commit(`Marked <b>${esc(x.desc)}</b> as paid.`); } });
 
   // ---------- actions ----------
-  // ---------- "towards owning your home" animation: a 17-floor tower lights up as you pay; payments get a celebration ----------
-  function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0)); const F = 17, lit = Math.round(frac * F * 4), W = 132, H = 150, fh = 7, top = H - 12 - F * fh, done = frac >= 0.999;
-    let win = "", n = 0;
-    for (let f = 0; f < F; f++) for (let c = 0; c < 4; c++) { const on = n < lit, mine = f === F - 1 && c === 2, y = H - 12 - (f + 1) * fh + 2, x = 40 + c * 13;
-      win += `<rect x="${x}" y="${y}" width="8" height="4" rx="1" class="w${on ? " on" : ""}${mine ? " mine" : ""}" style="animation-delay:${((f * 7 + c * 3) % 23) / 10}s"/>`; n++; }
+  // ---------- "towards owning your home" animation: a 20-floor building (floors 1–3 are the podium), flat 1703 on the 17th floor; windows light up as you pay ----------
+  function buildingSVG(frac){ frac = Math.max(0, Math.min(1, frac || 0));
+    const FLOORS = 20, POD = 3, MYF = 17, TF = FLOORS - POD, fh = 6.4, W = 154, G = 14, H = G + FLOORS * fh + 30, base = H - G;
+    const podTop = base - POD * fh, top = base - FLOORS * fh, lit = Math.round(frac * TF * 4), done = frac >= 0.999;
+    let win = "", n = 0, park = "";
+    for (let f = POD; f < FLOORS; f++) for (let c = 0; c < 4; c++) { const on = n < lit, mine = f === MYF - 1 && c === 2, y = base - (f + 1) * fh + 1.8, x = 40 + c * 13;
+      win += `<rect x="${x}" y="${y}" width="8" height="3.4" rx=".8" class="w${on ? " on" : ""}${mine ? " mine" : ""}" style="animation-delay:${((f * 7 + c * 3) % 23) / 10}s"/>`; n++; }
+    for (let f = 0; f < POD; f++) for (let c = 0; c < 6; c++) park += `<rect x="${28 + c * 13}" y="${base - (f + 1) * fh + 1.6}" width="9" height="3.2" rx=".6" class="pk"/>`;
+    const myY = base - MYF * fh + 3.5;
     return `<div class="bldw${done ? " done" : ""}" title="${(frac * 100).toFixed(1)}% of the house paid"><svg viewBox="0 0 ${W} ${H}" class="bld" aria-hidden="true">
-      <g class="cloud c1"><ellipse cx="18" cy="24" rx="12" ry="5"/><ellipse cx="26" cy="21" rx="8" ry="5"/></g><g class="cloud c2"><ellipse cx="112" cy="40" rx="10" ry="4"/><ellipse cx="118" cy="37" rx="6" ry="4"/></g>
-      <rect x="34" y="${top}" width="64" height="${F * fh}" rx="3" class="body"/>
-      <rect x="34" y="${H - 12 - frac * F * fh}" width="64" height="${frac * F * fh}" rx="3" class="fill"/>
-      ${win}
-      ${done ? `<text x="66" y="${top - 6}" text-anchor="middle" class="key">🔑</text>` : `<g class="crane"><line x1="104" y1="${top - 14}" x2="104" y2="${H - 12}"/><g class="arm" style="transform-origin:104px ${top - 14}px"><line x1="70" y1="${top - 14}" x2="120" y2="${top - 14}"/><line x1="78" y1="${top - 14}" x2="78" y2="${top - 4}" class="rope"/><rect x="74" y="${top - 4}" width="8" height="4" class="block"/></g></g>`}
-      <line x1="6" y1="${H - 12}" x2="${W - 6}" y2="${H - 12}" class="ground"/>
-      <text x="${40 + 2 * 13 + 4}" y="${top - 2}" text-anchor="middle" class="you">1703</text>
-    </svg><div class="bpct">${(frac * 100).toFixed(1)}%</div></div>`; }
+      <g class="cloud c1"><ellipse cx="18" cy="22" rx="12" ry="5"/><ellipse cx="26" cy="19" rx="8" ry="5"/></g><g class="cloud c2"><ellipse cx="114" cy="40" rx="10" ry="4"/><ellipse cx="120" cy="37" rx="6" ry="4"/></g>
+      <rect x="34" y="${top}" width="64" height="${podTop - top}" rx="3" class="body"/>
+      <rect x="34" y="${podTop - frac * (podTop - top)}" width="64" height="${frac * (podTop - top)}" rx="3" class="fill"/>
+      <rect x="22" y="${podTop}" width="88" height="${POD * fh}" rx="2" class="pod"/>
+      <rect x="22" y="${podTop - 1.6}" width="88" height="1.8" rx=".9" class="lawn"/>
+      <g class="tree"><circle cx="27" cy="${podTop - 3.6}" r="2.6"/><circle cx="105" cy="${podTop - 3.6}" r="2.6"/></g>
+      ${park}${win}
+      <line x1="99" y1="${myY}" x2="112" y2="${myY}" class="ptr"/><text x="114" y="${myY + 2.4}" class="you">17th · 1703</text>
+      <text x="16" y="${podTop + POD * fh / 2 + 2}" text-anchor="end" class="lvl">P</text>
+      ${done ? `<text x="66" y="${top - 6}" text-anchor="middle" class="key">🔑</text>` : `<g class="crane"><line x1="104" y1="${top - 14}" x2="104" y2="${podTop - 2}"/><g class="arm" style="transform-origin:104px ${top - 14}px"><line x1="70" y1="${top - 14}" x2="122" y2="${top - 14}"/><line x1="86" y1="${top - 14}" x2="86" y2="${top - 4}" class="rope"/><rect x="83" y="${top - 4}" width="6" height="4" class="block"/></g></g>`}
+      <line x1="6" y1="${base}" x2="${W - 6}" y2="${base}" class="ground"/>    </svg><div class="bpct">${(frac * 100).toFixed(1)}%</div></div>`; }
   let GOAL_LAST = null;
   function goalWatch(paid){ let last = GOAL_LAST; if (last == null) { try { const v = sessionStorage.getItem("loan_goal_last"); last = v == null ? null : +v; } catch(e){} }
     GOAL_LAST = paid; try { sessionStorage.setItem("loan_goal_last", paid); } catch(e){}
