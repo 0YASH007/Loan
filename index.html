@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f7f4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Home Loan EMI Tracker</title>
-<meta name="build" content="loan-2026-12-10-h">
+<meta name="build" content="loan-2026-12-10-i">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -441,7 +441,7 @@
           <label>Date<input type="date" id="pDate"></label>
           <label>Type<select id="pType"><option value="interest">Pre-EMI interest</option><option value="emi">EMI</option><option value="prepay">Prepayment</option><option value="intadd">Interest added to loan (not paid)</option></select></label>
           <label>Amount (₹)<input id="pAmt" inputmode="decimal" placeholder="0"></label>
-          <label>Paid by<select id="pBy"></select></label>
+          <label id="pByWrap">Paid by<select id="pBy"></select></label>
           <label class="full">Note<input id="pNote" placeholder="optional" maxlength="80"></label>
         </div>
         <div class="row-actions"><button class="btn solid" id="pAdd">Add payment</button><span id="pHint" style="font-size:12px;color:var(--muted);align-self:center"></span></div>
@@ -1077,9 +1077,11 @@
     if (!a) return;
     L.pays.push({ id: uid(), date: today(), type: t, amount: a, by: $("pBy").value || "", note: "" });
     commit(`✅ ${lab} <b>${inr(a, a % 1 ? 2 : 0)}</b> marked paid. Undo with ✕ in the payments list.`); });
+  $("pType").addEventListener("change", () => { const ia = $("pType").value === "intadd"; $("pByWrap").hidden = ia;
+    $("pHint").textContent = ia ? "Interest the bank added to your loan — not a payment, so nobody is marked as paying it." : ""; });
   $("pAdd").onclick = () => {
     const a = num($("pAmt").value), d = $("pDate").value; if (!a || !d) { toast("Enter a date and an amount."); return; }
-    const p = { id: uid(), date: d, type: $("pType").value, amount: a, by: $("pBy").value, note: $("pNote").value.trim() };
+    const p = { id: uid(), date: d, type: $("pType").value, amount: a, by: $("pType").value === "intadd" ? "" : $("pBy").value, note: $("pNote").value.trim() };
     if (L.pays.some(x => x.date === p.date && num(x.amount) === a && x.type === p.type) && $("pAdd").dataset.ok !== "1") {
       $("pAdd").dataset.ok = "1"; $("pHint").textContent = "Same payment already added for this date — tap again to add anyway."; setTimeout(() => { $("pAdd").dataset.ok = ""; $("pHint").textContent = ""; }, 6000); return; }
     $("pAdd").dataset.ok = ""; $("pHint").textContent = "";
