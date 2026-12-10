@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f7f4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Home Loan EMI Tracker</title>
-<meta name="build" content="loan-2026-12-10-g">
+<meta name="build" content="loan-2026-12-10-h">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -75,7 +75,7 @@
   .tbl td.note{text-align:left;color:var(--muted);white-space:normal;font-size:12px}
   .tw{overflow-x:auto;border-radius:14px;border:1px solid var(--line)}
   .tag{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px}
-  .t-interest{background:rgba(255,210,122,.15);color:var(--gold)} .t-emi{background:rgba(143,208,255,.15);color:var(--blue)} .t-prepay{background:rgba(95,224,192,.15);color:var(--mint)}
+  .t-interest{background:rgba(255,210,122,.15);color:var(--gold)} .t-emi{background:rgba(143,208,255,.15);color:var(--blue)} .t-prepay{background:rgba(95,224,192,.15);color:var(--mint)} .t-intadd{background:rgba(244,63,94,.12);color:#be123c}
   .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:4px 6px;border-radius:8px}.x:hover,.x.armed{color:var(--rose);background:rgba(255,154,166,.1)}
   .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
   .split>div{padding:12px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
@@ -439,7 +439,7 @@
         <h2>Add a payment</h2>
         <div class="form">
           <label>Date<input type="date" id="pDate"></label>
-          <label>Type<select id="pType"><option value="interest">Pre-EMI interest</option><option value="emi">EMI</option><option value="prepay">Prepayment</option></select></label>
+          <label>Type<select id="pType"><option value="interest">Pre-EMI interest</option><option value="emi">EMI</option><option value="prepay">Prepayment</option><option value="intadd">Interest added to loan (not paid)</option></select></label>
           <label>Amount (₹)<input id="pAmt" inputmode="decimal" placeholder="0"></label>
           <label>Paid by<select id="pBy"></select></label>
           <label class="full">Note<input id="pNote" placeholder="optional" maxlength="80"></label>
@@ -620,6 +620,7 @@
   const curRate = () => rateOn(today());
   const mRate = ds => rateOn(ds || today()) / 1200;
   const disbursed = () => L.disb.reduce((a, d) => a + num(d.amount), 0);
+  const realPays = () => L.pays.filter(p => p.type !== "intadd");   // actual money paid (interest added to the loan is not a payment)
   function principalPaid(){   // balance from disbursements, prepayments and EMIs; a bank-statement figure overrides everything up to its date
     const ev = [...L.disb.map(d => ({ d: d.date, t: "D", a: num(d.amount) })), ...L.pays.map(p => ({ d: p.date, t: p.type, a: num(p.amount) }))].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : (a.t === "D" ? -1 : 1));
     const bo = num(L.loan.bankOut), asOf = L.loan.bankAsOf;
@@ -628,6 +629,7 @@
     for (const e of ev) { if (from && e.d <= from) continue;
       if (e.t === "D") bal += e.a;
       else if (e.t === "prepay") { bal -= e.a; paid += e.a; }
+      else if (e.t === "intadd") bal += e.a;   // interest the bank added to the loan instead of collecting it
       // before EMIs start (pre-EMI period) the bank collects interest separately, so an EMI-sized payment goes fully to principal
       else if (e.t === "emi") { const pre = L.loan.emiStart && e.d < L.loan.emiStart, p = pre ? e.a : Math.max(0, e.a - bal * mRate(e.d)); bal -= p; paid += p; } }
     return { bal: Math.max(0, bal), paid };
@@ -643,7 +645,7 @@
   function nextDue(){
     const t = D(today()), day = L.loan.dueDay || 10; let d = new Date(t.getFullYear(), t.getMonth(), day);
     if (d < t) d.setMonth(d.getMonth() + 1);
-    const paidThisCycle = L.pays.some(p => p.type !== "prepay" && D(p.date) > new Date(d.getFullYear(), d.getMonth() - 1, day) && D(p.date) <= d);
+    const paidThisCycle = L.pays.some(p => p.type !== "prepay" && p.type !== "intadd" && D(p.date) > new Date(d.getFullYear(), d.getMonth() - 1, day) && D(p.date) <= d);
     if (paidThisCycle) d.setMonth(d.getMonth() + 1);
     return d;
   }
@@ -654,7 +656,7 @@
       if (pending && L) { $("blankBtn").textContent = pending.merge || pending.append || pending.fix ? "Not now" : "Keep current loan"; $("blankBtn").onclick = () => { pending = null; render(); }; }
       return; }
     $("setup").hidden = true; $("app").hidden = false;
-    if (migrateDemands()) { lsSave(); CLOUD.save(); }
+    if (migrateDemands() | migrateIntAdd()) { lsSave(); CLOUD.save(); }
     const ln = L.loan, { bal, paid: prinPaid } = principalPaid(), dis = disbursed();
     const start = ln.emiStart ? D(ln.emiStart) : null, inEmi = start && D(today()) >= start;
     const emi = ln.emi || (ln.sanctioned && ln.tenure ? emiFor(ln.sanctioned, ln.tenure) : 0);
@@ -670,14 +672,15 @@
     const estInt = bal * rateOn(iso(nd)) / 100 * days / 365;
     $("kNext").textContent = ndEmi ? inr(emi, 2) : "≈ " + inr(estInt);
     { const dd = Math.round((nd - D(today())) / 864e5), lab = ndEmi ? "EMI" : "Pre-EMI interest", amt = ndEmi ? emi : estInt;
-      const last = [...L.pays].sort((a, b) => a.date < b.date ? 1 : -1)[0];
+      const last = [...realPays()].sort((a, b) => a.date < b.date ? 1 : -1)[0];
       $("payBar").innerHTML = (emi || estInt) ? `<span class="pbinfo">💳 Next <b>${lab}</b> ${ndEmi ? "" : "≈ "}<b class="num">${inr(amt, ndEmi ? 2 : 0)}</b> · due <b>${fmtD(iso(nd))}</b>${dd === 0 ? " (today)" : dd === 1 ? " (tomorrow)" : dd > 0 ? ` (in ${dd} days)` : ""}</span>
         <span class="pbbtn"><button class="btn solid" id="payNow" data-t="${ndEmi ? "emi" : "interest"}" data-a="${ndEmi ? emi : Math.round(estInt)}">✅ Pay ${lab}</button><button class="btn" id="payOther">✏️ Other amount / prepay</button></span>
-        ${last ? `<span class="pblast">Last paid: ${{ interest: "Interest", emi: "EMI", prepay: "Prepayment" }[last.type]} ${inr(last.amount, num(last.amount) % 1 ? 2 : 0)} on ${fmtD(last.date)}</span>` : ""}` : ""; }
+        ${last ? `<span class="pblast">Last paid: ${{ interest: "Interest", emi: "EMI", prepay: "Prepayment", intadd: "Interest added" }[last.type]} ${inr(last.amount, num(last.amount) % 1 ? 2 : 0)} on ${fmtD(last.date)}</span>` : ""}` : ""; }
     $("kNextS").textContent = (ndEmi ? "EMI" : "Pre-EMI interest (estimate)") + " · due " + fmtD(iso(nd));
-    const tot = L.pays.reduce((a, p) => a + num(p.amount), 0), intPaid = L.pays.filter(p => p.type === "interest").reduce((a, p) => a + num(p.amount), 0);
+    const RP = realPays(), tot = RP.reduce((a, p) => a + num(p.amount), 0), intPaid = RP.filter(p => p.type === "interest").reduce((a, p) => a + num(p.amount), 0),
+      intAdd = L.pays.filter(p => p.type === "intadd").reduce((a, p) => a + num(p.amount), 0);
     $("kPaid").textContent = inr(tot);
-    $("kPaidS").textContent = `${inr(intPaid)} pre-EMI interest · ${L.pays.length} payment${L.pays.length === 1 ? "" : "s"}`;
+    $("kPaidS").textContent = `${inr(intPaid)} pre-EMI interest · ${RP.length} payment${RP.length === 1 ? "" : "s"}${intAdd ? ` · ${inr(intAdd)} interest added to loan` : ""}`;
     // projection from EMI start (or today if already in EMI phase) using the full expected loan
     const base = Math.max(bal, (ln.sanctioned || 0) - prinPaid);
     const fromDate = inEmi ? nd : (start || nd);
@@ -732,8 +735,8 @@
   const pLbl = n => n + ({ Yash: " (YDS)", Dewang: " (DUS)", Sudha: " (SDS)" }[n] || "");
   function renderPayers(){
     const sel = $("pBy"), cur = sel.value; sel.innerHTML = payers().map(p => `<option value="${esc(p.name)}">${esc(pLbl(p.name))}</option>`).join("") + `<option value="Yash & Dewang">Yash & Dewang (YDS & DUS)</option><option value="">Shared / other</option>`; if (cur) sel.value = cur;
-    const tot = L.pays.reduce((a, p) => a + num(p.amount), 0);
-    const by = {}; L.pays.forEach(p => { const k = pName(p.by) || "Shared / other";
+    const tot = realPays().reduce((a, p) => a + num(p.amount), 0);
+    const by = {}; realPays().forEach(p => { const k = pName(p.by) || "Shared / other";
       if (k === "Yash & Dewang") { by.Yash = (by.Yash || 0) + num(p.amount) / 2; by.Dewang = (by.Dewang || 0) + num(p.amount) / 2; } else by[k] = (by[k] || 0) + num(p.amount); });
     $("split").innerHTML = payers().concat(by["Shared / other"] ? [{ name: "Shared / other", pct: null }] : []).map(p => {
       const a = by[p.name] || 0, due = p.pct != null ? tot * p.pct / 100 : null;
@@ -746,7 +749,7 @@
     const rows = [...L.pays].sort((a, b) => a.date < b.date ? 1 : -1);
     $("payCount").textContent = rows.length ? rows.length + " entries" : "";
     $("payTbl").innerHTML = rows.length ? `<thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Paid by</th><th>Note</th><th></th></tr></thead><tbody>` +
-      rows.map(p => `<tr><td>${fmtD(p.date)}</td><td><span class="tag t-${p.type}">${{ interest: "Interest", emi: "EMI", prepay: "Prepayment" }[p.type]}</span></td><td class="num">${inr(p.amount, num(p.amount) % 1 ? 2 : 0)}</td><td><select class="bysel" data-id="${p.id}">${payers().map(x => `<option value="${esc(x.name)}"${x.name === pName(p.by) ? " selected" : ""}>${esc(pLbl(x.name))}</option>`).join("")}<option value="Yash & Dewang"${p.by === "Yash & Dewang" ? " selected" : ""}>Yash & Dewang</option><option value=""${p.by ? "" : " selected"}>—</option></select></td><td class="note">${esc(p.note || "")}</td><td><button class="x" data-del="pay:${p.id}">✕</button></td></tr>`).join("") + "</tbody>"
+      rows.map(p => `<tr><td>${fmtD(p.date)}</td><td><span class="tag t-${p.type}">${{ interest: "Interest", emi: "EMI", prepay: "Prepayment", intadd: "Interest added" }[p.type]}</span></td><td class="num">${inr(p.amount, num(p.amount) % 1 ? 2 : 0)}</td><td><select class="bysel" data-id="${p.id}">${payers().map(x => `<option value="${esc(x.name)}"${x.name === pName(p.by) ? " selected" : ""}>${esc(pLbl(x.name))}</option>`).join("")}<option value="Yash & Dewang"${p.by === "Yash & Dewang" ? " selected" : ""}>Yash & Dewang</option><option value=""${p.by ? "" : " selected"}>—</option></select></td><td class="note">${esc(p.note || "")}</td><td><button class="x" data-del="pay:${p.id}">✕</button></td></tr>`).join("") + "</tbody>"
       : `<tr><td class="empty">No payments yet.</td></tr>`;
   }
   function renderDisb(){
@@ -870,6 +873,16 @@
     if (po + pb > 0) { const rest = Math.max(0, a - po - pb), ownRem = pb === 0 ? 0 : po === 0 ? rest : Math.min(rest, Math.max(0, a * sh.own - po)); // you paid your part → the rest is the bank's
       put(ownRem, "own", true); put(rest - ownRem, "loan", true); }
     d.synced = true; }
+  // one-time (UCO statement, 10 Dec 2026): from November the bank adds the monthly interest to the loan instead of collecting it.
+  // Turn a November ₹18,831 "interest paid" entry into "interest added", add December's ₹18,424, and set the statement balance.
+  function migrateIntAdd(){ if (!L || VIEW || !L.loan || L.loan.migIntAdd1 || document.body.classList.contains("ro")) return false;
+    L.loan.migIntAdd1 = true; L.pays = L.pays || [];
+    const nov = L.pays.find(p => p.type === "interest" && Math.abs(num(p.amount) - 18831) < 1 && /^2026-11-/.test(p.date || ""));
+    if (nov) { nov.type = "intadd"; nov.by = ""; nov.note = (nov.note ? nov.note + " · " : "") + "added to loan (not collected), per UCO statement"; }
+    else if (!L.pays.some(p => Math.abs(num(p.amount) - 18831) < 1 && /^2026-11-/.test(p.date || ""))) L.pays.push({ id: uid(), date: "2026-11-10", type: "intadd", amount: 18831, by: "", note: "Interest 10 Oct–9 Nov, added to loan (UCO statement)" });
+    if (!L.pays.some(p => Math.abs(num(p.amount) - 18424) < 1 && /^2026-12-/.test(p.date || ""))) L.pays.push({ id: uid(), date: "2026-12-10", type: "intadd", amount: 18424, by: "", note: "Interest 10 Nov–9 Dec, added to loan (UCO statement)" });
+    if (!L.loan.bankAsOf || L.loan.bankAsOf < "2026-12-10") { L.loan.bankOut = 2974698.12; L.loan.bankAsOf = "2026-12-10"; }
+    return true; }
   // one-time: link demand payments typed before this feature, unless that payment is already in the ledger by hand
   function migrateDemands(){ if (!L || !L.builder || !L.builder.demands) return false; let ch = false; const led = (L.house && L.house.ledger) || [];
     // fix (v2): older, fully paid demands were already in the payments list by hand — remove the copies the first version added
@@ -1070,7 +1083,7 @@
     if (L.pays.some(x => x.date === p.date && num(x.amount) === a && x.type === p.type) && $("pAdd").dataset.ok !== "1") {
       $("pAdd").dataset.ok = "1"; $("pHint").textContent = "Same payment already added for this date — tap again to add anyway."; setTimeout(() => { $("pAdd").dataset.ok = ""; $("pHint").textContent = ""; }, 6000); return; }
     $("pAdd").dataset.ok = ""; $("pHint").textContent = "";
-    L.pays.push(p); $("pAmt").value = ""; $("pNote").value = ""; $("pDate").value = today(); commit(`Added <b>${inr(a, a % 1 ? 2 : 0)}</b> ${p.type === "emi" ? "EMI" : p.type === "prepay" ? "prepayment" : "interest"}.`);
+    L.pays.push(p); $("pAmt").value = ""; $("pNote").value = ""; $("pDate").value = today(); commit(`Added <b>${inr(a, a % 1 ? 2 : 0)}</b> ${p.type === "emi" ? "EMI" : p.type === "prepay" ? "prepayment" : p.type === "intadd" ? "interest added to the loan" : "interest"}.`);
   };
   document.addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (!b) return;
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; setTimeout(() => { b.classList.remove("armed"); b.textContent = "✕"; }, 3000); return; }
