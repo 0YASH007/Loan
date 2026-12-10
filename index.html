@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f7f4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <title>Home Loan EMI Tracker</title>
-<meta name="build" content="loan-2026-12-10-c">
+<meta name="build" content="loan-2026-12-10-d">
 <script>
 /* self-update: if the server has a newer build than this cached copy, reload once */
 (function(){ try { var mine = document.querySelector('meta[name="build"]').content;
@@ -1009,16 +1009,19 @@
     const FLOORS = 20, POD = 3, MYF = 17, TF = FLOORS - POD, fh = 6.4, W = 226, G = 16, H = G + FLOORS * fh + 50, base = H - G;
     const podTop = base - POD * fh, top = base - FLOORS * fh, lit = Math.round(frac * TF * 4), done = frac >= 0.999;
     const AX = 58, AW = 48, BX = 110, BW = 52, AS = 6, BS = 7;       // towers A and B, with a shaded side face of AS / BS
-    let wa = "", wb = "", slabs = "", n = 0;
+    let wa = "", wb = "", slabs = "", rails = "", n = 0;
+    const colsA = [4, 13.5, 28, 37.5], colsB = [4, 13.5, 30, 39.5];          // two windows each side of a central recess, like the real towers
     for (let f = POD; f < FLOORS; f++) { const y = base - (f + 1) * fh;
-      slabs += `<rect x="${AX}" y="${y + fh - 1.1}" width="${AW}" height="1.1" fill="#fff"/><rect x="${BX}" y="${y + fh - 1.1}" width="${BW}" height="1.1" fill="#fff"/>`;
-      for (let c = 0; c < 3; c++) wa += `<rect x="${AX + 6 + c * 12.4}" y="${y + 1.1}" width="10" height="${fh - 2.6}" fill="url(#sdGlass)"/>`;
-      for (let c = 0; c < 4; c++) { const on = n < lit, mine = f === MYF - 1 && c === 1;
-        wb += `<rect x="${BX + 5 + c * 10.8}" y="${y + 1.1}" width="9" height="${fh - 2.6}" ${mine ? `class="w mine" fill="#10b981"` : on ? `class="w on" fill="url(#sdLit)" filter="url(#sdGlow)"` : `fill="url(#sdGlass)"`} style="animation-delay:${((f * 7 + c * 3) % 23) / 10}s"/>`; n++; } }
+      slabs += `<rect x="${AX}" y="${y + fh - 1}" width="${AW}" height="1" fill="#fff"/><rect x="${BX}" y="${y + fh - 1}" width="${BW}" height="1" fill="#fff"/>`;
+      colsA.forEach(cx => { wa += `<rect x="${AX + cx}" y="${y + .9}" width="7.6" height="${fh - 2.3}" fill="url(#sdGlass)"/>`; });
+      rails += `<rect x="${AX + 3}" y="${y + fh - 2.6}" width="19" height="1.4" fill="#cfe9f7" opacity=".55"/><rect x="${AX + 27}" y="${y + fh - 2.6}" width="19" height="1.4" fill="#cfe9f7" opacity=".55"/>`;
+      colsB.forEach((cx, c) => { const on = n < lit, mine = f === MYF - 1 && c === 1;
+        wb += `<rect x="${BX + cx}" y="${y + .9}" width="8" height="${fh - 2.3}" ${mine ? `class="w mine" fill="#10b981"` : on ? `class="w on" fill="url(#sdLit)" filter="url(#sdGlow)"` : `fill="url(#sdGlass)"`} style="animation-delay:${((f * 7 + c * 3) % 23) / 10}s"/>`; n++; });
+      rails += `<rect x="${BX + 3}" y="${y + fh - 2.6}" width="20" height="1.4" fill="#cfe9f7" opacity=".55"/><rect x="${BX + 29}" y="${y + fh - 2.6}" width="20" height="1.4" fill="#cfe9f7" opacity=".55"/>`; }
     let louv = ""; for (let x = AX - 6; x < BX + BW + 6; x += 3.2) louv += `<rect x="${x}" y="${podTop + 1}" width="1.4" height="${POD * fh - 8}" fill="#6e3f27" opacity=".55"/>`;
     const palm = (x, h) => `<g transform="translate(${x} ${base})"><path d="M0 0 Q1.5 ${-h / 2} 0.6 ${-h}" stroke="#7a5a3a" stroke-width="1.4" fill="none"/>
       <g transform="translate(0.6 ${-h})" fill="#2f8f5b"><path d="M0 0 Q-7 -3 -11 2 Q-6 -1 0 0Z"/><path d="M0 0 Q7 -3 11 2 Q6 -1 0 0Z"/><path d="M0 0 Q-4 -7 -9 -6 Q-4 -4 0 0Z"/><path d="M0 0 Q4 -7 9 -6 Q4 -4 0 0Z"/><path d="M0 0 Q0 -8 -2 -10 Q1 -6 0 0Z"/></g></g>`;
-    const myY = base - MYF * fh + fh / 2, crownA = top - 16, crownB = top - 9;
+    const myY = base - MYF * fh + fh / 2, crownA = top - 22, crownB = top - 13;
     return `<div class="bldw${done ? " done" : ""}" title="${(frac * 100).toFixed(1)}% of the house paid"><svg viewBox="0 0 ${W} ${H}" class="bld real" aria-hidden="true">
       <defs>
         <linearGradient id="sdSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb6e8"/><stop offset=".7" stop-color="#cfe5f6"/><stop offset="1" stop-color="#eef5fa"/></linearGradient>
@@ -1040,6 +1043,7 @@
       <rect x="${AX + AW}" y="${top + 2}" width="${AS}" height="${podTop - top - 2}" fill="url(#sdSide)"/>
       <rect x="${AX}" y="${top}" width="${AW}" height="${podTop - top}" fill="url(#sdWall)"/>${wa}
       <rect x="${AX - 2}" y="${top}" width="4" height="${podTop - top}" fill="url(#sdFin)"/><rect x="${AX + AW - 2}" y="${top}" width="4" height="${podTop - top}" fill="url(#sdFin)"/>
+      <rect x="${AX + 22}" y="${top}" width="4.4" height="${podTop - top}" fill="#5f6d7a"/><rect x="${AX + 23.4}" y="${top}" width="1.6" height="${podTop - top}" fill="#7d8b98"/>
       <path d="M${AX + 3} ${top} V${crownA} H${AX + AW - 3} V${top}" fill="none" stroke="#f7f9fb" stroke-width="3.2"/><path d="M${AX + 3} ${top} V${crownA} H${AX + AW - 3}" fill="none" stroke="#cfd6dd" stroke-width=".6"/>
       <rect x="${AX + 12}" y="${crownA - 4}" width="${AW - 24}" height="4" fill="#f7f9fb" stroke="#cfd6dd" stroke-width=".5"/>
       <!-- tower B (ours) -->
@@ -1047,8 +1051,10 @@
       <rect x="${BX}" y="${top}" width="${BW}" height="${podTop - top}" fill="url(#sdWall)"/>
       <rect x="${BX}" y="${podTop - frac * (podTop - top)}" width="${BW}" height="${frac * (podTop - top)}" fill="url(#sdFill)" class="fill"/>${wb}
       <rect x="${BX - 4}" y="${top + 4}" width="4" height="${podTop - top - 4}" fill="#56636f" opacity=".6"/><rect x="${BX + BW - 2}" y="${top}" width="4" height="${podTop - top}" fill="url(#sdFin)"/>
+      <rect x="${BX + 23}" y="${top}" width="5" height="${podTop - top}" fill="#5f6d7a"/><rect x="${BX + 24.6}" y="${top}" width="1.8" height="${podTop - top}" fill="#7d8b98"/>
       <path d="M${BX + 3} ${top} V${crownB} H${BX + BW - 3} V${top}" fill="none" stroke="#f7f9fb" stroke-width="3"/><path d="M${BX + 3} ${top} V${crownB} H${BX + BW - 3}" fill="none" stroke="#cfd6dd" stroke-width=".6"/>
-      ${slabs}
+      ${slabs}${rails}
+      <rect x="${BX + BW - 2}" y="${podTop - 6 * fh}" width="${BS + 2}" height="${6 * fh}" fill="#9a5f3f" opacity=".9"/>
       <!-- podium -->
       <rect x="${AX - 8}" y="${podTop}" width="${BX + BW - AX + 16 + BS}" height="${POD * fh}" fill="url(#sdPod)"/>${louv}
       <rect x="${AX - 8}" y="${base - 6}" width="${BX + BW - AX + 16 + BS}" height="6" fill="#33424f"/>
